@@ -1,5 +1,4 @@
 import { Instrument, InstrumentImpl, InstrumentOptions } from "./instrument";
-import { RegistryImpl } from "../registry";
 import { HasRequiredKeys, Labels, RequiredLabels } from "../types";
 import { getLabelsAndOptionalValue, getLabelsAndRequiredValue } from "../utils";
 
@@ -36,8 +35,8 @@ export type Gauge<T extends Labels = Labels> =
     HasRequiredKeys<T> extends true ? GaugeWithRequiredLabels<T> : GaugeWithOptionalLabels;
 
 export class GaugeImpl<T extends Labels = Labels> extends InstrumentImpl<number> implements GaugeWithOptionalLabels {
-    constructor(name: string, description: string, registry: RegistryImpl, options?: InstrumentOptions) {
-        super(name, description, registry, options);
+    constructor(name: string, description: string, options?: InstrumentOptions) {
+        super(name, description, options);
     }
 
     public increment(): void;

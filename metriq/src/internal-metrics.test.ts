@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { MetricsImpl } from "./metrics";
 import { InternalMetricsImpl } from "./internal-metrics";
+import { RegistryImpl } from "./registry";
 
 describe("InternalMetrics", () => {
     let metriq: MetricsImpl;
@@ -164,6 +165,28 @@ describe("InternalMetrics", () => {
 
             // Assert
             expect(internalMetrics.sampleGauge.getValue({ instrument: "histogram" })).toBe(0);
+        });
+    });
+
+    describe("addRegistry", () => {
+        it("should track timeseries from instruments added via addRegistry", () => {
+            const registry = new RegistryImpl();
+            const counter = registry.createCounter("ext_counter", "External counter");
+
+            metriq.addRegistry(registry);
+            counter.increment({ a: "1" });
+
+            expect(internalMetrics.timeseriesGauge.getValue({ instrument: "ext_counter" })).toBe(1);
+        });
+
+        it("should track metric count from instruments added via addRegistry", () => {
+            const baseCount = internalMetrics.metricGauge.getValue({})!;
+            const registry = new RegistryImpl();
+            registry.createCounter("ext_counter", "External counter");
+
+            metriq.addRegistry(registry);
+
+            expect(internalMetrics.metricGauge.getValue({})).toBe(baseCount + 1);
         });
     });
 

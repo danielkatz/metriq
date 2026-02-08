@@ -1,5 +1,4 @@
 import { Instrument, InstrumentImpl, InstrumentOptions } from "./instrument";
-import { RegistryImpl } from "../registry";
 import { HasRequiredKeys, Labels, RequiredLabels } from "../types";
 import { getLabelsAndRequiredValue } from "../utils";
 
@@ -37,8 +36,8 @@ export class HistogramImpl<T extends Labels = Labels>
 {
     public readonly buckets: Readonly<number[]>;
 
-    constructor(name: string, description: string, registry: RegistryImpl, options?: Partial<HistogramOptions>) {
-        super(name, description, registry, options);
+    constructor(name: string, description: string, options?: Partial<HistogramOptions>) {
+        super(name, description, options);
         this.buckets = DEFAULT_BUCKETS;
 
         if (options?.buckets) {
@@ -97,8 +96,8 @@ export class HistogramImpl<T extends Labels = Labels>
 
         return {
             buckets: buckets,
-            sum: values[this.buckets.length],
-            count: values[this.buckets.length + 1],
+            count: values[this.buckets.length],
+            sum: values[this.buckets.length + 1],
         };
     }
 }

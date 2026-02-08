@@ -132,6 +132,38 @@ histogram.remove({ status: "200" });
 histogram.removeAll();
 ```
 
+## 🧪 Standalone Instruments
+
+Create instruments without a registry — fully functional for testing or deferred registration. Use `createCounter`, `createGauge`, `createHistogram` directly:
+
+```typescript
+import { createCounter } from "metriq";
+
+type Labels = { method: string; path: string };
+
+const requests = createCounter<Labels>("http_requests_total", "Total HTTP requests");
+requests.increment({ method: "GET", path: "/api/users" });
+
+// Inspect values directly — no registry needed
+console.log(requests.getDebugValue({ method: "GET", path: "/api/users" })); // 1
+```
+
+To make standalone instruments scrapable, register them into a registry:
+
+```typescript
+import { createCounter, createRegistry, metriq } from "metriq";
+
+const requests = createCounter("http_requests_total", "Total HTTP requests");
+
+// Register into a standalone registry (applies prefix, default TTL)
+const registry = createRegistry({ commonPrefix: "myapp_" });
+registry.register(requests);
+
+// Attach the registry to a metrics root to expose via Prometheus
+const metrics = metriq();
+metrics.addRegistry(registry);
+```
+
 ## 🔧 Configuration
 
 ```typescript
@@ -174,20 +206,28 @@ Adapters only need to pass the request `Accept` header to `scrapeHandler(metrics
 
 ## 📊 Registry
 
+Registries group instruments and apply shared options. Instruments in a registry inherit its prefix, default TTL, and common labels.
+
 ```typescript
 const registry = metrics.createRegistry({
-    // Common prefix for all metrics in this registry
-    commonPrefix: "myapp_",
-
-    // Default labels added to all metrics in this registry
-    commonLabels: { app: "api", env: "prod" },
-
-    // Default TTL for all metrics in this registry
+    commonPrefix: "svc_",
+    commonLabels: { service: "payments" },
     defaultTtl: 3600000,
 });
 
-// Create a counter in the registry
 registry.createCounter("counter", "help text");
+```
+
+Standalone registries can be created and attached later:
+
+```typescript
+import { createRegistry, metriq } from "metriq";
+
+const registry = createRegistry({ commonPrefix: "myapp_" });
+registry.createCounter("requests_total", "Total requests");
+
+const metrics = metriq();
+metrics.addRegistry(registry); // applies root defaults to the registry
 ```
 
 ## 📚 Adapters

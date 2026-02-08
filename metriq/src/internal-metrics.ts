@@ -13,6 +13,16 @@ export interface InternalMetrics {
     onScrape(bytesSent: number, durationSeconds: number): void;
 }
 
+export class InternalMetricsNoop implements InternalMetrics {
+    public registerInstruments() {}
+
+    public onInstrumentAdded() {}
+    public onInstrumentRemoved() {}
+    public onTimeseriesAdded() {}
+    public onTimeseriesRemoved() {}
+    public onScrape() {}
+}
+
 type MetricLabels = {
     instrument: string;
 };
@@ -31,23 +41,18 @@ export class InternalMetricsImpl implements InternalMetrics {
     constructor(registry: RegistryImpl) {
         this.registry = registry;
 
-        this.metricGauge = new GaugeImpl("metriq_metrics_count", "Current number of metrics registered", registry);
+        this.metricGauge = new GaugeImpl("metriq_metrics_count", "Current number of metrics registered");
         this.timeseriesGauge = new GaugeImpl<MetricLabels>(
             "metriq_timeseries_count",
             "Current number of timeseries registered",
-            registry,
         );
-        this.sampleGauge = new GaugeImpl<MetricLabels>(
-            "metriq_samples_count",
-            "Current number of samples registered",
-            registry,
-        );
+        this.sampleGauge = new GaugeImpl<MetricLabels>("metriq_samples_count", "Current number of samples registered");
     }
 
     public registerInstruments() {
-        this.registry["registerInstrument"](this.sampleGauge);
-        this.registry["registerInstrument"](this.timeseriesGauge);
-        this.registry["registerInstrument"](this.metricGauge);
+        this.registry.register(this.sampleGauge);
+        this.registry.register(this.timeseriesGauge);
+        this.registry.register(this.metricGauge);
 
         // Meta metrics need to be counted manually
         this.metricGauge.increment(this.registry.getInstrumentsCount());
@@ -87,14 +92,4 @@ export class InternalMetricsImpl implements InternalMetrics {
         this.scrapeBytesGauge.set(bytesSent);
         this.scrapeDurationGauge.set(durationSeconds);
     }
-}
-
-export class InternalMetricsNoop implements InternalMetrics {
-    public registerInstruments() {}
-
-    public onInstrumentAdded() {}
-    public onInstrumentRemoved() {}
-    public onTimeseriesAdded() {}
-    public onTimeseriesRemoved() {}
-    public onScrape() {}
 }

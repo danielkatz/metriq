@@ -8,10 +8,8 @@ import { GaugeImpl } from "./gauge";
 import { HistogramImpl } from "./histogram";
 
 class TestInstrument extends InstrumentImpl<number> {
-    constructor(name: string, description: string, registry: RegistryImpl, options?: InstrumentOptions) {
-        super(name, description, registry, options);
-
-        registry["registerInstrument"](this);
+    constructor(name: string, description: string, options?: InstrumentOptions) {
+        super(name, description, options);
     }
 }
 
@@ -171,36 +169,29 @@ describe.each(instruments)("Instrument: %s", (name, createInstrument) => {
             expect(counter.name).toBe("prefix_name");
         });
 
-        it("should use common labels from root", () => {
+        it("should use common labels from root on registry", () => {
             // Arrange
             const metrics = new MetricsImpl({ commonLabels: { key: "value" } });
             const registry = metrics.createRegistry();
 
-            // Act
-            const counter = createInstrument(registry, "name", "description");
-
             // Assert
-            expect(counter.options.commonLabels).toEqual({ key: "value" });
+            expect(registry.commonLabels).toEqual({ key: "value" });
         });
 
-        it("should use common labels from registry", () => {
+        it("should use common labels from registry options", () => {
             // Arrange
             const metrics = new MetricsImpl();
             const registry = metrics.createRegistry({ commonLabels: { key: "value" } });
 
-            // Act
-            const counter = createInstrument(registry, "name", "description");
-
             // Assert
-            expect(counter.options.commonLabels).toEqual({ key: "value" });
+            expect(registry.commonLabels).toEqual({ key: "value" });
         });
     });
 
     describe("removal", () => {
         it("should remove a value with empty labels", () => {
             // Arrange
-            const metrics = new MetricsImpl();
-            const instrument = new TestInstrument("name", "description", metrics.defaultRegistry);
+            const instrument = new TestInstrument("name", "description");
 
             // Act
             instrument.updateValue({}, () => 3);
@@ -212,8 +203,7 @@ describe.each(instruments)("Instrument: %s", (name, createInstrument) => {
 
         it("should remove a value with labels", () => {
             // Arrange
-            const metrics = new MetricsImpl();
-            const instrument = new TestInstrument("name", "description", metrics.defaultRegistry);
+            const instrument = new TestInstrument("name", "description");
 
             // Act
             instrument.updateValue({ key: "value" }, () => 3);
@@ -225,8 +215,7 @@ describe.each(instruments)("Instrument: %s", (name, createInstrument) => {
 
         it("should only remove the value with the same labels", () => {
             // Arrange
-            const metrics = new MetricsImpl();
-            const instrument = new TestInstrument("name", "description", metrics.defaultRegistry);
+            const instrument = new TestInstrument("name", "description");
 
             // Act
             instrument.updateValue({ key: "value" }, () => 3);
@@ -240,8 +229,7 @@ describe.each(instruments)("Instrument: %s", (name, createInstrument) => {
 
         it("should remove all values when clearing", () => {
             // Arrange
-            const metrics = new MetricsImpl();
-            const instrument = new TestInstrument("name", "description", metrics.defaultRegistry);
+            const instrument = new TestInstrument("name", "description");
 
             // Act
             instrument.updateValue({ key: "value" }, () => 3);
@@ -255,14 +243,198 @@ describe.each(instruments)("Instrument: %s", (name, createInstrument) => {
     });
 });
 
+describe("Standalone instruments", () => {
+    it("should create and use a counter without a registry", () => {
+        const counter = new CounterImpl("standalone_counter", "A standalone counter");
+        counter.increment({ method: "GET" });
+        counter.increment({ method: "GET" }, 4);
+
+        expect(counter.getDebugValue({ method: "GET" })).toBe(5);
+        expect(counter.name).toBe("standalone_counter");
+    });
+
+    it("should create and use a gauge without a registry", () => {
+        const gauge = new GaugeImpl("standalone_gauge", "A standalone gauge");
+        gauge.set(42);
+
+        expect(gauge.getDebugValue({})).toBe(42);
+    });
+
+    it("should create and use a histogram without a registry", () => {
+        const histogram = new HistogramImpl("standalone_hist", "A standalone histogram", { buckets: [1, 5, 10] });
+        histogram.observe(3);
+
+        const debug = histogram.getDebugValue({});
+        expect(debug).toBeDefined();
+        expect(debug!.count).toBe(1);
+        expect(debug!.sum).toBe(3);
+    });
+
+    it("should support TTL on standalone instruments", () => {
+        vi.useFakeTimers();
+        const counter = new CounterImpl("ttl_counter", "Counter with TTL", { ttl: 1000 });
+
+        counter.increment({ key: "a" });
+        expect(counter.getDebugValue({ key: "a" })).toBe(1);
+
+        vi.advanceTimersByTime(1001);
+        expect(counter.getDebugValue({ key: "a" })).toBeUndefined();
+
+        vi.useRealTimers();
+    });
+});
+
+describe("Registration", () => {
+    it("should apply prefix on register", () => {
+        const counter = new CounterImpl("requests", "desc");
+        const registry = new RegistryImpl({ commonPrefix: "myapp_" });
+        registry.register(counter);
+
+        expect(counter.name).toBe("myapp_requests");
+    });
+
+    it("should apply default TTL on register", () => {
+        const counter = new CounterImpl("requests", "desc");
+        const registry = new RegistryImpl({ defaultTtl: 60000 });
+        registry.register(counter);
+
+        expect(counter.options.ttl).toBe(60000);
+    });
+
+    it("should not override instrument TTL on register", () => {
+        const counter = new CounterImpl("requests", "desc", { ttl: 30000 });
+        const registry = new RegistryImpl({ defaultTtl: 60000 });
+        registry.register(counter);
+
+        expect(counter.options.ttl).toBe(30000);
+    });
+
+    it("should throw on double registration", () => {
+        const counter = new CounterImpl("requests", "desc");
+        const registry = new RegistryImpl();
+        registry.register(counter);
+
+        const registry2 = new RegistryImpl();
+        expect(() => registry2.register(counter)).toThrowError(/already registered/);
+    });
+
+    it("should throw on name conflict within registry", () => {
+        const registry = new RegistryImpl();
+        registry.createCounter("requests", "desc");
+
+        const counter2 = new CounterImpl("requests", "other desc");
+        expect(() => registry.register(counter2)).toThrowError(/already exists/);
+    });
+
+    it("should throw on name conflict across registries", () => {
+        const metrics = new MetricsImpl();
+        metrics.createCounter("requests", "desc");
+
+        const counter2 = new CounterImpl("requests", "other desc");
+        expect(() => metrics.defaultRegistry.register(counter2)).toThrowError(/already exists/);
+    });
+});
+
+describe("addRegistry", () => {
+    it("should add a standalone registry to root", () => {
+        const metrics = new MetricsImpl();
+        const registry = new RegistryImpl();
+        registry.createCounter("standalone_counter", "desc");
+
+        metrics.addRegistry(registry);
+
+        expect(registry["_owner"]).toBe(metrics);
+    });
+
+    it("should apply root defaults to registry on addRegistry", () => {
+        const metrics = new MetricsImpl({ commonPrefix: "root_", commonLabels: { env: "prod" } });
+        const registry = new RegistryImpl();
+
+        metrics.addRegistry(registry);
+
+        expect(registry.commonLabels).toEqual({ env: "prod" });
+    });
+
+    it("should not override registry options on addRegistry", () => {
+        const metrics = new MetricsImpl({ commonLabels: { env: "prod" } });
+        const registry = new RegistryImpl({ commonLabels: { env: "staging" } });
+
+        metrics.addRegistry(registry);
+
+        expect(registry.commonLabels).toEqual({ env: "staging" });
+    });
+
+    it("should throw on double attachment", () => {
+        const metrics = new MetricsImpl();
+        const registry = new RegistryImpl();
+
+        metrics.addRegistry(registry);
+        expect(() => metrics.addRegistry(registry)).toThrowError(/already attached/);
+    });
+
+    it("should throw on name conflict when adding registry", () => {
+        const metrics = new MetricsImpl();
+        metrics.createCounter("requests", "desc");
+
+        const registry = new RegistryImpl();
+        registry.createCounter("requests", "desc");
+
+        expect(() => metrics.addRegistry(registry)).toThrowError(/already exists/);
+    });
+
+    it("should apply root prefix to pre-registered instruments", () => {
+        const registry = new RegistryImpl();
+        const counter = registry.createCounter("requests", "desc");
+
+        const metrics = new MetricsImpl({ commonPrefix: "myapp_" });
+        metrics.addRegistry(registry);
+
+        expect(counter.name).toBe("myapp_requests");
+    });
+
+    it("should apply root defaultTtl to pre-registered instruments", () => {
+        const registry = new RegistryImpl();
+        const counter = registry.createCounter("requests", "desc");
+
+        const metrics = new MetricsImpl({ defaultTtl: 60000 });
+        metrics.addRegistry(registry);
+
+        expect(counter.options.ttl).toBe(60000);
+    });
+
+    it("should not override instrument TTL when applying root defaults via addRegistry", () => {
+        const registry = new RegistryImpl();
+        const counter = registry.createCounter("requests", "desc", { ttl: 30000 });
+
+        const metrics = new MetricsImpl({ defaultTtl: 60000 });
+        metrics.addRegistry(registry);
+
+        expect(counter.options.ttl).toBe(30000);
+    });
+
+    it("should detect name conflict with prefixed names on addRegistry", () => {
+        const metrics = new MetricsImpl({ commonPrefix: "myapp_" });
+        metrics.createCounter("requests", "desc"); // becomes "myapp_requests"
+
+        const registry = new RegistryImpl();
+        registry.createCounter("requests", "desc"); // will become "myapp_requests"
+
+        expect(() => metrics.addRegistry(registry)).toThrowError(/already exists/);
+    });
+
+    it("should not apply root prefix when registry has its own prefix", () => {
+        const registry = new RegistryImpl({ commonPrefix: "svc_" });
+        const counter = registry.createCounter("requests", "desc"); // "svc_requests"
+
+        const metrics = new MetricsImpl({ commonPrefix: "myapp_" });
+        metrics.addRegistry(registry);
+
+        expect(counter.name).toBe("svc_requests");
+    });
+});
+
 describe("TTL", () => {
-    let registry: RegistryImpl;
-    let metrics: MetricsImpl;
-
     beforeEach(() => {
-        metrics = new MetricsImpl();
-        registry = metrics.defaultRegistry;
-
         vi.useFakeTimers();
     });
 
@@ -271,77 +443,59 @@ describe("TTL", () => {
     });
 
     it("should set the value and retrieve it correctly", () => {
-        // Arrange
-        const instrument = new TestInstrument("name", "description", registry, { ttl: 1000 });
+        const instrument = new TestInstrument("name", "description", { ttl: 1000 });
 
-        // Act
         instrument.updateValue({}, () => 3);
 
-        // Assert
         expect(instrument.getValue({})).toBe(3);
     });
 
     it("should not expire the value if ttl is not set", () => {
-        // Arrange
-        const instrument = new TestInstrument("name", "description", registry);
+        const instrument = new TestInstrument("name", "description");
 
-        // Act
         instrument.updateValue({}, () => 3);
         vi.advanceTimersByTime(1001);
 
-        // Assert
         expect(instrument.getValue({})).toBe(3);
     });
 
     it("should update the value and retrieve it correctly", () => {
-        // Arrange
-        const instrument = new TestInstrument("name", "description", registry, { ttl: 1000 });
+        const instrument = new TestInstrument("name", "description", { ttl: 1000 });
 
-        // Act
         instrument.updateValue({}, () => 3);
         vi.advanceTimersByTime(500);
         instrument.updateValue({}, (v) => (v ?? 0) + 5);
 
-        // Assert
         expect(instrument.getValue({})).toBe(8);
     });
 
     it("should return undefined if the value is expired", () => {
-        // Arrange
-        const instrument = new TestInstrument("name", "description", registry, { ttl: 1000 });
+        const instrument = new TestInstrument("name", "description", { ttl: 1000 });
 
-        // Act
         instrument.updateValue({}, () => 3);
         vi.advanceTimersByTime(1001);
 
-        // Assert
         expect(instrument.getValue({})).toBe(undefined);
     });
 
     it("should use undefined as base value when expired", () => {
-        // Arrange
-        const instrument = new TestInstrument("name", "description", registry, { ttl: 1000 });
+        const instrument = new TestInstrument("name", "description", { ttl: 1000 });
 
-        // Act
         instrument.updateValue({}, () => 3);
         vi.advanceTimersByTime(1001);
         instrument.updateValue({}, (v) => (v ?? 0) + 5);
 
-        // Assert
         expect(instrument.getValue({})).toBe(5);
     });
 
     it("should reset TTL when updating the value", () => {
-        // Arrange
-        const instrument = new TestInstrument("name", "description", registry, { ttl: 1000 });
+        const instrument = new TestInstrument("name", "description", { ttl: 1000 });
 
-        // Act
         instrument.updateValue({}, () => 3);
         vi.advanceTimersByTime(600);
         instrument.updateValue({}, (v) => (v ?? 0) + 5);
         vi.advanceTimersByTime(600);
 
-        // Assert
         expect(instrument.getValue({})).toBe(8);
     });
 });

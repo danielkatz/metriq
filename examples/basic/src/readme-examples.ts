@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
-import { metriq } from "metriq";
+import { createCounter, createRegistry, metriq } from "metriq";
 
 // 🔧 Configuration
 
@@ -63,8 +63,6 @@ histogram.observe(0.123);
 
 // Observe with labels
 histogram.observe({ status: "200" }, 0.123);
-
-// Remove/clear
 histogram.remove({ status: "200" });
 histogram.removeAll();
 
@@ -72,14 +70,27 @@ histogram.removeAll();
 
 const registry = metrics.createRegistry({
     // Common prefix for all metrics in this registry
-    commonPrefix: "myapp_",
-
+    commonPrefix: "svc_",
     // Default labels added to all metrics in this registry
-    commonLabels: { app: "api", env: "prod" },
-
+    commonLabels: { service: "payments" },
     // Default TTL for all metrics in this registry
     defaultTtl: 3600000,
 });
 
-// Create a counter in the registry
-registry.createCounter("counter", "help text");
+registry.createCounter("counter2", "help text");
+
+// 🧪 Standalone instruments
+
+type Labels = { method: string; path: string };
+
+const requests = createCounter<Labels>("http_requests_total", "Total HTTP requests");
+requests.increment({ method: "GET", path: "/api/users" });
+console.log(requests.getDebugValue({ method: "GET", path: "/api/users" })); // 1
+
+// Register into a standalone registry
+const standaloneRegistry = createRegistry({ commonPrefix: "myapp_" });
+standaloneRegistry.register(requests);
+
+// Attach the registry to a metrics root
+const metrics2 = metriq();
+metrics2.addRegistry(standaloneRegistry);

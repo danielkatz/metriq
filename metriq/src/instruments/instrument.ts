@@ -1,5 +1,4 @@
-import { InternalMetrics } from "../internal-metrics";
-import { Registry, RegistryImpl } from "../registry";
+import type { InternalMetrics } from "../internal-metrics";
 import { Labels } from "../types";
 import { generateKey } from "../utils";
 
@@ -7,7 +6,6 @@ export type ValueUpdater<TValue> = (value: TValue | undefined) => TValue;
 
 export type InstrumentOptions = {
     ttl?: number;
-    commonLabels?: Record<string, string>;
 };
 
 export type InstrumentValue<TValue> = {
@@ -16,12 +14,9 @@ export type InstrumentValue<TValue> = {
     value: TValue;
 };
 
-const DEFAULT_OPTIONS: InstrumentOptions = {};
-
 export interface Instrument {
     readonly name: string;
     readonly description: string;
-    readonly registry: Registry;
 
     remove(labels: Labels): void;
     removeAll(): void;
@@ -31,21 +26,50 @@ export abstract class InstrumentImpl<TValue = unknown> implements Instrument {
     public readonly options: Readonly<InstrumentOptions>;
 
     private readonly values: Map<string, InstrumentValue<TValue>> = new Map();
-    private readonly internalMetrics: InternalMetrics;
+    private internalMetrics?: InternalMetrics;
+    private registered = false;
+    private _name: string;
     protected componentsCount: number = 1;
 
     constructor(
-        public readonly name: string,
+        name: string,
         public readonly description: string,
-        public readonly registry: RegistryImpl,
         options?: InstrumentOptions,
     ) {
-        this.options = {
-            ...DEFAULT_OPTIONS,
-            ...options,
-        };
+        this._name = name;
+        this.options = { ...options };
+    }
 
-        this.internalMetrics = registry.owner.internalMetrics;
+    public get name(): string {
+        return this._name;
+    }
+
+    public applyDefaults(defaults: { commonPrefix?: string; ttl?: number }): void {
+        if (defaults.commonPrefix) {
+            this._name = defaults.commonPrefix + this._name;
+        }
+
+        if (defaults.ttl !== undefined && this.options.ttl === undefined) {
+            (this.options as InstrumentOptions).ttl = defaults.ttl;
+        }
+    }
+
+    public markRegistered(internalMetrics?: InternalMetrics): void {
+        if (this.registered) {
+            throw new Error(`Instrument "${this._name}" is already registered`);
+        }
+        this.registered = true;
+        if (internalMetrics) {
+            this.internalMetrics = internalMetrics;
+        }
+    }
+
+    public setInternalMetrics(internalMetrics: InternalMetrics): void {
+        this.internalMetrics = internalMetrics;
+    }
+
+    public get isRegistered(): boolean {
+        return this.registered;
     }
 
     public updateValue(labels: Labels, updater: ValueUpdater<TValue>): void {
@@ -58,9 +82,8 @@ export abstract class InstrumentImpl<TValue = unknown> implements Instrument {
         const newValue = updater(instrumentValue?.value);
 
         if (instrumentValue === undefined) {
-            const mergedLabels = { ...this.options.commonLabels, ...labels };
             instrumentValue = {
-                labels: Object.freeze(mergedLabels),
+                labels: Object.freeze({ ...labels }),
                 value: newValue,
             };
             isNew = true;
@@ -75,7 +98,7 @@ export abstract class InstrumentImpl<TValue = unknown> implements Instrument {
         this.values.set(key, instrumentValue);
 
         if (isNew) {
-            this.internalMetrics.onTimeseriesAdded(this.name, this.componentsCount);
+            this.internalMetrics?.onTimeseriesAdded(this.name, this.componentsCount);
         }
     }
 
@@ -92,12 +115,12 @@ export abstract class InstrumentImpl<TValue = unknown> implements Instrument {
     public removeAll(): void {
         const instrumentCount = this.getInstrumentValueCount();
         this.values.clear();
-        this.internalMetrics.onTimeseriesRemoved(this.name, instrumentCount, this.componentsCount);
+        this.internalMetrics?.onTimeseriesRemoved(this.name, instrumentCount, this.componentsCount);
     }
 
     private removeValue(key: string): void {
         if (this.values.delete(key)) {
-            this.internalMetrics.onTimeseriesRemoved(this.name, 1, this.componentsCount);
+            this.internalMetrics?.onTimeseriesRemoved(this.name, 1, this.componentsCount);
         }
     }
 

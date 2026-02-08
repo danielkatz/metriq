@@ -16,6 +16,11 @@ export type MetricsOptions = {
 
 export type CollectCallback = () => void | Promise<void>;
 
+export type CollectedInstrument = {
+    instrument: InstrumentImpl;
+    commonLabels: Readonly<Record<string, string>>;
+};
+
 const DEFAULT_OPTIONS: MetricsOptions = {
     enableInternalMetrics: true,
 };
@@ -24,6 +29,7 @@ export interface Metrics extends InstrumentFactory {
     readonly defaultRegistry: Registry;
 
     createRegistry(options?: Partial<RegistryOptions>): Registry;
+    addRegistry(registry: Registry): void;
 
     addCollectCallback(callback: CollectCallback): void;
     removeCollectCallback(callback: CollectCallback): void;
@@ -59,9 +65,31 @@ export class MetricsImpl implements Metrics {
             commonLabels: this.options.commonLabels,
             ...options,
         };
-        const registry = new RegistryImpl(this, merged);
+        const registry = new RegistryImpl(merged);
+        registry.setOwner(this);
         this.registries.add(registry);
         return registry;
+    }
+
+    public addRegistry(registry: Registry): void {
+        if (!(registry instanceof RegistryImpl)) {
+            throw new Error("Registry must be an instance of RegistryImpl");
+        }
+
+        registry.applyDefaults({
+            defaultTtl: this.options.defaultTtl,
+            commonPrefix: this.options.commonPrefix,
+            commonLabels: this.options.commonLabels,
+        });
+
+        for (const instrument of registry.getInstruments()) {
+            if (this.hasInstrumentName(instrument.name)) {
+                throw new Error(`Instrument with name "${instrument.name}" already exists`);
+            }
+        }
+
+        registry.setOwner(this);
+        this.registries.add(registry);
     }
 
     public createCounter<T extends Labels = Labels>(
@@ -106,14 +134,15 @@ export class MetricsImpl implements Metrics {
         return false;
     }
 
-    public async *collect(): AsyncGenerator<InstrumentImpl> {
+    public async *collect(): AsyncGenerator<CollectedInstrument> {
         for (const callback of this.collectCallbacks) {
             await Promise.resolve(callback());
         }
 
         for (const registry of this.registries.values()) {
+            const commonLabels = registry.commonLabels;
             for (const instrument of registry.getInstruments()) {
-                yield instrument;
+                yield { instrument, commonLabels };
             }
         }
     }

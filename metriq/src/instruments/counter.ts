@@ -1,5 +1,4 @@
 import { Instrument, InstrumentImpl, InstrumentOptions } from "./instrument";
-import { RegistryImpl } from "../registry";
 import { HasRequiredKeys, Labels, RequiredLabels } from "../types";
 import { getLabelsAndOptionalValue } from "../utils";
 
@@ -26,8 +25,8 @@ export class CounterImpl<T extends Labels = Labels>
     extends InstrumentImpl<number>
     implements CounterWithOptionalLabels
 {
-    constructor(name: string, description: string, registry: RegistryImpl, options?: InstrumentOptions) {
-        super(name, description, registry, options);
+    constructor(name: string, description: string, options?: InstrumentOptions) {
+        super(name, description, options);
     }
 
     public increment(): void;
