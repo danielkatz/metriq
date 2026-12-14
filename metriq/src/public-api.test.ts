@@ -50,6 +50,20 @@ describe("public instrumentation contract", () => {
         );
     });
 
+    it.each(["throw", "reject"])("propagates onScrape failures through both streams (%s)", async (mode) => {
+        const m = metriq({ enableInternalMetrics: false });
+        m.createCounter("requests", "Requests").increment();
+        const error = new Error("scrape hook failed");
+        const onScrape = vi.fn(() => {
+            if (mode === "throw") throw error;
+            return Promise.reject(error);
+        });
+        const source: MetricSource = { collect: () => m.collect(), onScrape };
+        await expect(text(nodeHandler(source).scrape().stream)).rejects.toBe(error);
+        await expect(prometheus(source)().text()).rejects.toBe(error);
+        expect(onScrape).toHaveBeenCalledTimes(2);
+    });
+
     it("propagates collection errors through the Node stream", async () => {
         const m = metriq();
         m.addCollectCallback(() => {
@@ -132,6 +146,35 @@ describe("public instrumentation contract", () => {
         expect(() => h.observe({ le: "1" }, 2)).toThrow("le is reserved");
     });
 
+    it("requires a label even when its value can be undefined", () => {
+        type RequiredId = { id: string | undefined };
+        const m = metriq();
+        const counter = m.createCounter<RequiredId>("events", "Events");
+        const labels = { id: undefined };
+        counter.increment(labels);
+        expect(counter.getDebugValue(labels)).toBe(1);
+        counter.remove(labels);
+        expect(counter.getDebugValue(labels)).toBeUndefined();
+
+        function _typeChecks() {
+            // @ts-expect-error the id property is required
+            counter.increment();
+            // @ts-expect-error inspection requires the same label
+            counter.getDebugValue();
+            // @ts-expect-error removal requires the same label
+            counter.remove();
+            const gauge = m.createGauge<RequiredId>("g", "G");
+            // @ts-expect-error a delta cannot replace the required labels
+            gauge.decrement(1);
+            // @ts-expect-error setting a gauge requires labels
+            gauge.set(1);
+            // @ts-expect-error histogram observations require labels
+            m.createHistogram<RequiredId>("h", "H").observe(1);
+            // @ts-expect-error summary observations require labels
+            m.createSummary<RequiredId>("s", "S").observe(1);
+        }
+    });
+
     it("preserves optional literal types while allowing extra labels", () => {
         type Optional = { result?: "ok" | "error" };
         const m = metriq();
@@ -139,6 +182,8 @@ describe("public instrumentation contract", () => {
         c.increment();
         c.increment({ result: "ok", extra: "yes" });
         expect(c.getDebugValue()).toBe(1);
+        c.remove();
+        expect(c.getDebugValue()).toBeUndefined();
         function _typeChecks() {
             // @ts-expect-error optional labels still constrain their values
             c.increment({ result: "wrong" });

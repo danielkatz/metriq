@@ -3,7 +3,7 @@ type ExcludeRecord<T> = {
 };
 
 type RequiredKeys<T extends object> = {
-    [K in keyof T]-?: undefined extends T[K] ? never : K;
+    [K in keyof T]-?: Record<never, never> extends Pick<T, K> ? never : K;
 }[keyof T];
 
 export type Labels = Record<string, string | undefined>;

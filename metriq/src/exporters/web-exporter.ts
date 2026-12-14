@@ -29,7 +29,8 @@ export class WebPrometheusExporterImpl implements WebPrometheusExporter {
             async pull(controller) {
                 const result = await iterator.next();
                 if (result.done) {
-                    metrics.onScrape?.(totalBytes, (Date.now() - startTime) / 1000);
+                    const pending = metrics.onScrape?.(totalBytes, (Date.now() - startTime) / 1000);
+                    if (pending) await pending;
                     controller.close();
                     return;
                 }

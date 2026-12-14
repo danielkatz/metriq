@@ -34,6 +34,6 @@ export type CollectedMetric =
 
 export interface MetricSource {
     collect(): AsyncIterable<CollectedMetric>;
-    /** Optional accounting hook for completed scrapes. */
-    onScrape?(bytes: number, durationSeconds: number): void;
+    /** Runs after formatting. The stream waits for this hook and propagates failures. */
+    onScrape?(bytes: number, durationSeconds: number): void | Promise<void>;
 }

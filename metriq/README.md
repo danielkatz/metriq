@@ -382,6 +382,8 @@ async function logHistograms(source: MetricSource) {
 The histogram's `count` includes observations above the largest finite bucket.
 Summary values pair `value.quantiles[i]` with `family.percentiles[i]`. A custom
 source can implement `collect()` and optionally `onScrape(bytes, durationSeconds)`.
+Both Web and Node streams wait for the hook to finish. If it throws or returns
+a rejected promise, the stream reports the error to the consumer.
 
 For an HTTP adapter, accept a `ScrapeHandler` so a unit test can supply a small
 stand-in. Construct it once with `scrapeHandler(metrics)`. Forward the incoming
