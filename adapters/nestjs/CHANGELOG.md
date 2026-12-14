@@ -1,5 +1,33 @@
 # @metriq/nestjs
 
+## 0.6.0
+
+### Minor Changes
+
+- 7068fef: Add OpenMetrics text format exporter with automatic content negotiation. When a scrape client sends `Accept: application/openmetrics-text`, the response uses OpenMetrics format (counter `_total` suffix, `# EOF` terminator). Default remains Prometheus text format. New exports: `MetricsFormatter` interface.
+- 7068fef: Move protocol negotiation (Accept header) into core via `scrapeHandler`. Core is now usable standalone; adapters are thin "last mile" wrappers. New exports: `scrapeHandler(metrics)`, `ScrapeHandler`, `ScrapeResult`.
+- c7a2d58: Make `metriq` core Web Standards-first (zero `node:*` imports) and consolidate framework integrations into built-in subpath exports targeting Node 22+:
+
+    - `metriq`: pure JS core + Web Standards `prometheus(metrics)` (`(request?: Request) => Response`) and `scrapeHandler(metrics)` (`ReadableStream<Uint8Array>`)
+    - `metriq/node`: Node.js `node:stream` fast path (`prometheus`, `scrapeHandler`, `prometheusExporter`)
+    - `metriq/express`, `metriq/fastify`, `metriq/koa`, `metriq/hono`: built-in framework adapters with optional peer dependencies
+    - Removed standalone `@metriq/express` and `@metriq/fastify` packages in favor of `metriq/express` and `metriq/fastify`
+    - Updated `@metriq/nestjs` to use `metriq/node`
+
+### Patch Changes
+
+- bd83b2d: Update framework peer dependency ranges and toolchain for 2026:
+
+    - `metriq`: add Hono v5 (`^5.0.0`) support to optional `peerDependencies`
+    - `@metriq/nestjs`: add NestJS v12 (`^12.0.0`) support to `peerDependencies` and declare `engines.node >= 22.0.0`
+
+- Updated dependencies [7068fef]
+- Updated dependencies [d41fc1c]
+- Updated dependencies [7068fef]
+- Updated dependencies [bd83b2d]
+- Updated dependencies [c7a2d58]
+    - metriq@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes
