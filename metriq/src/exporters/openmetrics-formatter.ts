@@ -1,6 +1,7 @@
 import { CounterImpl } from "../instruments/counter";
 import { GaugeImpl } from "../instruments/gauge";
 import { HistogramImpl } from "../instruments/histogram";
+import { SummaryImpl } from "../instruments/summary";
 import { MetricsImpl } from "../metrics";
 import { Labels } from "../types";
 import { batchGenerator } from "../utils";
@@ -32,6 +33,8 @@ export class OpenMetricsFormatterImpl implements MetricsFormatter {
                 yield* this.writeGauge(instrument as GaugeImpl);
             } else if (instrument instanceof HistogramImpl) {
                 yield* this.writeHistogram(instrument as HistogramImpl);
+            } else if (instrument instanceof SummaryImpl) {
+                yield* this.writeSummary(instrument as SummaryImpl);
             } else {
                 throw new Error(`Unknown instrument type: ${instrument.constructor.name}`);
             }
@@ -81,6 +84,29 @@ export class OpenMetricsFormatterImpl implements MetricsFormatter {
 
             output += `${histogram.name}_sum${this.writeLabels(labels)} ${sum}\n`;
             output += `${histogram.name}_count${this.writeLabels(labels)} ${count}\n`;
+
+            return output;
+        });
+    }
+
+    private *writeSummary(summary: SummaryImpl): Generator<string> {
+        yield `# HELP ${summary.name} ${encodeStringValue(summary.description)}\n`;
+        yield `# TYPE ${summary.name} summary\n`;
+
+        const percentiles = summary.percentiles;
+
+        yield* batchGenerator(summary.getInstrumentValues(), BATCH_SIZE, ({ labels, value }) => {
+            let output = "";
+
+            if (percentiles.length > 0 && value.digest) {
+                const quantileValues = value.digest.quantiles(percentiles);
+                for (let i = 0; i < percentiles.length; i++) {
+                    output += `${summary.name}${this.writeLabels({ ...labels, quantile: percentiles[i].toString() })} ${encodeNumericValue(quantileValues[i])}\n`;
+                }
+            }
+
+            output += `${summary.name}_sum${this.writeLabels(labels)} ${encodeNumericValue(value.sum)}\n`;
+            output += `${summary.name}_count${this.writeLabels(labels)} ${encodeNumericValue(value.count)}\n`;
 
             return output;
         });

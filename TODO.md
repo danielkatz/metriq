@@ -3,11 +3,11 @@
 ## Roadmap for 1.0.0
 
 - [ ] The API should be largely compatible with prom-client
-    - [ ] Instruments
+    - [x] Instruments
         - [x] Counter
         - [x] Gauge
         - [x] Histogram
-        - [ ] Summary
+        - [x] Summary
     - [x] collect callback
     - [x] typed labels
     - [x] clear/reset

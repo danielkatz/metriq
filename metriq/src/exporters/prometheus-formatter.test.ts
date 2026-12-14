@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import dedent from "dedent";
 import { MetricsImpl } from "../metrics";
 import { PrometheusFormatterImpl } from "./prometheus-formatter";
@@ -898,6 +898,197 @@ describe("PrometheusFormatter", () => {
                 expect(result).toBe(dedent`
                     # HELP histogram description
                     # TYPE histogram histogram\n
+                `);
+            });
+        });
+
+        describe("summary", () => {
+            it("empty state", async () => {
+                // Arrange
+                metrics.createSummary("summary", "description", { percentiles: [0.5, 0.9, 0.99] });
+
+                // Act
+                const stream = formatter.writeMetrics();
+                const result = await consumeAsyncStringGenerator(stream);
+
+                // Assert
+                expect(result).toBe(dedent`
+                    # HELP summary description
+                    # TYPE summary summary\n
+                `);
+            });
+
+            it("single summary with no labels", async () => {
+                // Arrange
+                const summary = metrics.createSummary("summary", "description", { percentiles: [0.5, 0.9, 0.99] });
+                summary.observe(1.5);
+
+                // Act
+                const stream = formatter.writeMetrics();
+                const result = await consumeAsyncStringGenerator(stream);
+
+                // Assert
+                expect(result).toBe(dedent`
+                    # HELP summary description
+                    # TYPE summary summary
+                    summary{quantile="0.5"} 1.5
+                    summary{quantile="0.9"} 1.5
+                    summary{quantile="0.99"} 1.5
+                    summary_sum 1.5
+                    summary_count 1\n
+                `);
+            });
+
+            it("single summary with labels", async () => {
+                // Arrange
+                const summary = metrics.createSummary("summary", "description", { percentiles: [0.5, 0.9] });
+                summary.observe({ method: "GET" }, 1.5);
+
+                // Act
+                const stream = formatter.writeMetrics();
+                const result = await consumeAsyncStringGenerator(stream);
+
+                // Assert
+                expect(result).toBe(dedent`
+                    # HELP summary description
+                    # TYPE summary summary
+                    summary{method="GET",quantile="0.5"} 1.5
+                    summary{method="GET",quantile="0.9"} 1.5
+                    summary_sum{method="GET"} 1.5
+                    summary_count{method="GET"} 1\n
+                `);
+            });
+
+            it("single summary with multiple observations", async () => {
+                // Arrange
+                const summary = metrics.createSummary("summary", "description", { percentiles: [0, 0.5, 1] });
+                summary.observe(1);
+                summary.observe(2);
+                summary.observe(3);
+
+                // Act
+                const stream = formatter.writeMetrics();
+                const result = await consumeAsyncStringGenerator(stream);
+
+                // Assert
+                expect(result).toBe(dedent`
+                    # HELP summary description
+                    # TYPE summary summary
+                    summary{quantile="0"} 1
+                    summary{quantile="0.5"} 2
+                    summary{quantile="1"} 3
+                    summary_sum 6
+                    summary_count 3\n
+                `);
+            });
+
+            it("multiple summaries with different labels", async () => {
+                // Arrange
+                const summary = metrics.createSummary("summary", "description", { percentiles: [0.5] });
+                summary.observe({ method: "GET" }, 1.5);
+                summary.observe({ method: "POST" }, 2.5);
+
+                // Act
+                const stream = formatter.writeMetrics();
+                const result = await consumeAsyncStringGenerator(stream);
+
+                // Assert
+                expect(result).toBe(dedent`
+                    # HELP summary description
+                    # TYPE summary summary
+                    summary{method="GET",quantile="0.5"} 1.5
+                    summary_sum{method="GET"} 1.5
+                    summary_count{method="GET"} 1
+                    summary{method="POST",quantile="0.5"} 2.5
+                    summary_sum{method="POST"} 2.5
+                    summary_count{method="POST"} 1\n
+                `);
+            });
+
+            it("summary with empty percentiles only exports sum and count", async () => {
+                // Arrange
+                const summary = metrics.createSummary("summary", "description", { percentiles: [] });
+                summary.observe({ method: "GET" }, 1.5);
+                summary.observe({ method: "GET" }, 2.5);
+
+                // Act
+                const stream = formatter.writeMetrics();
+                const result = await consumeAsyncStringGenerator(stream);
+
+                // Assert
+                expect(result).toBe(dedent`
+                    # HELP summary description
+                    # TYPE summary summary
+                    summary_sum{method="GET"} 4
+                    summary_count{method="GET"} 2\n
+                `);
+            });
+
+            it("summary with common labels", async () => {
+                // Arrange
+                const metrics = new MetricsImpl({ commonLabels: { service: "api" }, enableInternalMetrics: false });
+                const formatter = new PrometheusFormatterImpl(metrics);
+                const summary = metrics.createSummary("summary", "description", { percentiles: [0.5] });
+                summary.observe({ method: "GET" }, 1.5);
+
+                // Act
+                const stream = formatter.writeMetrics();
+                const result = await consumeAsyncStringGenerator(stream);
+
+                // Assert
+                expect(result).toBe(dedent`
+                    # HELP summary description
+                    # TYPE summary summary
+                    summary{service="api",method="GET",quantile="0.5"} 1.5
+                    summary_sum{service="api",method="GET"} 1.5
+                    summary_count{service="api",method="GET"} 1\n
+                `);
+            });
+
+            it("summary with expired sliding window exports NaN quantiles and cumulative sum/count", async () => {
+                vi.useFakeTimers();
+                try {
+                    const summary = metrics.createSummary("summary", "description", {
+                        percentiles: [0.5],
+                        maxAgeSeconds: 10,
+                        ageBuckets: 5,
+                    });
+                    summary.observe(5);
+                    vi.advanceTimersByTime(10_000);
+
+                    const stream = formatter.writeMetrics();
+                    const result = await consumeAsyncStringGenerator(stream);
+
+                    expect(result).toBe(dedent`
+                        # HELP summary description
+                        # TYPE summary summary
+                        summary{quantile="0.5"} NaN
+                        summary_sum 5
+                        summary_count 1\n
+                    `);
+                } finally {
+                    vi.useRealTimers();
+                }
+            });
+
+            it("should export metric family only when metrics removed or cleared", async () => {
+                const summary = metrics.createSummary("summary", "description", { percentiles: [0.5] });
+                summary.observe({ key: "foo" }, 3);
+                summary.observe({ key: "bar" }, 5);
+
+                summary.remove({ key: "foo" });
+                expect(await consumeAsyncStringGenerator(formatter.writeMetrics())).toBe(dedent`
+                    # HELP summary description
+                    # TYPE summary summary
+                    summary{key="bar",quantile="0.5"} 5
+                    summary_sum{key="bar"} 5
+                    summary_count{key="bar"} 1\n
+                `);
+
+                summary.removeAll();
+                expect(await consumeAsyncStringGenerator(formatter.writeMetrics())).toBe(dedent`
+                    # HELP summary description
+                    # TYPE summary summary\n
                 `);
             });
         });

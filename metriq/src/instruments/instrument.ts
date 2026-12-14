@@ -132,7 +132,7 @@ export abstract class InstrumentImpl<TValue = unknown> implements Instrument {
         }
     }
 
-    private validateLabels(labels: Labels): void {
+    protected validateLabels(labels: Labels): void {
         if ("__name__" in labels) {
             throw new Error("Label __name__ is reserved");
         }
