@@ -1,4 +1,4 @@
-import { MetricsImpl } from "../metrics";
+import type { MetricSource } from "../collection";
 import { MetricsFormatter } from "./metrics-formatter";
 import { PROMETHEUS_CONTENT_TYPE } from "./content-negotiation";
 
@@ -8,11 +8,11 @@ export interface WebPrometheusExporter {
 }
 
 export class WebPrometheusExporterImpl implements WebPrometheusExporter {
-    private readonly metrics: MetricsImpl;
+    private readonly metrics: MetricSource;
     private readonly formatter: MetricsFormatter;
     public readonly contentType: string;
 
-    constructor(metrics: MetricsImpl, formatter: MetricsFormatter, contentType: string = PROMETHEUS_CONTENT_TYPE) {
+    constructor(metrics: MetricSource, formatter: MetricsFormatter, contentType: string = PROMETHEUS_CONTENT_TYPE) {
         this.metrics = metrics;
         this.formatter = formatter;
         this.contentType = contentType;
@@ -29,7 +29,8 @@ export class WebPrometheusExporterImpl implements WebPrometheusExporter {
             async pull(controller) {
                 const result = await iterator.next();
                 if (result.done) {
-                    metrics.internalMetrics.onScrape(totalBytes, (Date.now() - startTime) / 1000);
+                    const pending = metrics.onScrape?.(totalBytes, (Date.now() - startTime) / 1000);
+                    if (pending) await pending;
                     controller.close();
                     return;
                 }

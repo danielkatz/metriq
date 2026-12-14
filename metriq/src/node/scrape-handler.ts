@@ -1,5 +1,5 @@
+import type { MetricSource } from "../collection";
 import { Readable } from "node:stream";
-import { MetricsImpl } from "../metrics";
 import { PrometheusExporterImpl } from "../exporters/prometheus-exporter";
 import { PrometheusFormatterImpl } from "../exporters/prometheus-formatter";
 import { OpenMetricsFormatterImpl } from "../exporters/openmetrics-formatter";
@@ -16,11 +16,11 @@ export interface NodeScrapeHandler {
 }
 
 export class NodeScrapeHandlerImpl implements NodeScrapeHandler {
-    private readonly metrics: MetricsImpl;
+    private readonly metrics: MetricSource;
     private readonly prometheusFormatter: MetricsFormatter;
     private readonly openMetricsFormatter: MetricsFormatter;
 
-    constructor(metrics: MetricsImpl) {
+    constructor(metrics: MetricSource) {
         this.metrics = metrics;
         this.prometheusFormatter = new PrometheusFormatterImpl(metrics);
         this.openMetricsFormatter = new OpenMetricsFormatterImpl(metrics);

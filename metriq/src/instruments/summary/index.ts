@@ -3,7 +3,6 @@ export {
     SummaryImpl,
     SummaryOptions,
     SummaryDebugValue,
-    SummaryValue,
     DEFAULT_PERCENTILES,
     DEFAULT_AGE_BUCKETS,
     DEFAULT_COMPRESSION,

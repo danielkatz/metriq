@@ -128,7 +128,7 @@ describe("InternalMetrics", () => {
             summary.observe(1);
 
             // Assert
-            expect(internalMetrics.sampleGauge.getValue({ instrument: "histogram" })).toBe(5);
+            expect(internalMetrics.sampleGauge.getValue({ instrument: "histogram" })).toBe(6);
             expect(internalMetrics.sampleGauge.getValue({ instrument: "summary" })).toBe(5);
         });
 

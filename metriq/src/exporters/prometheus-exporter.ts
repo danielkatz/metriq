@@ -1,7 +1,7 @@
+import type { MetricSource } from "../collection";
 import { Readable, Transform, TransformCallback, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { Buffer } from "node:buffer";
-import { MetricsImpl } from "../metrics";
 import { MetricsFormatter } from "./metrics-formatter";
 import { PROMETHEUS_CONTENT_TYPE, OPENMETRICS_CONTENT_TYPE } from "./content-negotiation";
 
@@ -14,11 +14,11 @@ export interface PrometheusExporter {
 }
 
 export class PrometheusExporterImpl implements PrometheusExporter {
-    private readonly metrics: MetricsImpl;
+    private readonly metrics: MetricSource;
     private readonly formatter: MetricsFormatter;
     public readonly contentType: string;
 
-    constructor(metrics: MetricsImpl, formatter: MetricsFormatter, contentType: string = PROMETHEUS_CONTENT_TYPE) {
+    constructor(metrics: MetricSource, formatter: MetricsFormatter, contentType: string = PROMETHEUS_CONTENT_TYPE) {
         this.metrics = metrics;
         this.formatter = formatter;
         this.contentType = contentType;
@@ -28,18 +28,32 @@ export class PrometheusExporterImpl implements PrometheusExporter {
         const startTime = Date.now();
         let totalBytes = 0;
 
-        const byteCounter = new Transform({
+        const stream = new Transform({
             transform: (chunk: string, encoding: BufferEncoding, callback: TransformCallback) => {
                 totalBytes += Buffer.byteLength(chunk, encoding);
                 callback(null, chunk);
             },
+            flush: (callback) => {
+                const fail = (error: unknown) => callback(error instanceof Error ? error : new Error(String(error)));
+                let pending: void | Promise<void>;
+                try {
+                    pending = this.metrics.onScrape?.(totalBytes, (Date.now() - startTime) / 1000);
+                } catch (error) {
+                    fail(error);
+                    return;
+                }
+                if (pending) {
+                    void Promise.resolve(pending).then(() => callback(), fail);
+                } else {
+                    callback();
+                }
+            },
         });
 
-        const stream = Readable.from(this.formatter.writeMetrics()).pipe(byteCounter);
-
-        stream.on("finish", () => {
-            this.metrics.internalMetrics.onScrape(totalBytes, (Date.now() - startTime) / 1000);
-        });
+        // Propagate source errors and stop collection when the consumer disconnects.
+        void pipeline(Readable.from(this.formatter.writeMetrics()), stream).catch((error: Error) =>
+            stream.destroy(error),
+        );
 
         return stream;
     }

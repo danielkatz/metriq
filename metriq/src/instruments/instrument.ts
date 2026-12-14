@@ -1,6 +1,6 @@
 import { InternalMetrics } from "../internal-metrics";
-import { Registry, RegistryImpl } from "../registry";
-import { Labels } from "../types";
+import { Registry } from "../registry";
+import { Labels, LabelArgs } from "../types";
 import { generateKey } from "../utils";
 
 export type ValueUpdater<TValue> = (value: TValue | undefined) => TValue;
@@ -16,14 +16,20 @@ export type InstrumentValue<TValue> = {
     value: TValue;
 };
 
-const DEFAULT_OPTIONS: InstrumentOptions = {};
+export const EMPTY_LABELS: Labels = Object.freeze({});
 
-export interface Instrument {
+export interface InstrumentContext {
+    readonly registry: Registry;
+    readonly now: () => number;
+    readonly observer: Pick<InternalMetrics, "onTimeseriesAdded" | "onTimeseriesRemoved">;
+}
+
+export interface Instrument<T extends Labels = Labels> {
     readonly name: string;
     readonly description: string;
     readonly registry: Registry;
 
-    remove(labels: Labels): void;
+    remove(...args: LabelArgs<T>): void;
     removeAll(): void;
 }
 
@@ -31,103 +37,95 @@ export abstract class InstrumentImpl<TValue = unknown> implements Instrument {
     public readonly options: Readonly<InstrumentOptions>;
 
     private readonly values: Map<string, InstrumentValue<TValue>> = new Map();
-    private readonly internalMetrics: InternalMetrics;
+    public readonly registry: Registry;
     protected componentsCount: number = 1;
 
     constructor(
         public readonly name: string,
         public readonly description: string,
-        public readonly registry: RegistryImpl,
+        private readonly context: InstrumentContext,
         options?: InstrumentOptions,
     ) {
-        this.options = {
-            ...DEFAULT_OPTIONS,
-            ...options,
-        };
+        this.options = options ?? {};
 
-        this.internalMetrics = registry.owner.internalMetrics;
+        this.registry = context.registry;
+        if (options?.commonLabels) {
+            const commonLabels = Object.freeze({ ...options.commonLabels });
+            this.validateLabels(commonLabels);
+            this.options = { ...options, commonLabels };
+        }
     }
 
     public updateValue(labels: Labels, updater: ValueUpdater<TValue>): void {
-        this.validateLabels(labels);
+        if (labels !== EMPTY_LABELS) this.validateLabels(labels);
 
-        const key = generateKey(labels);
+        const key = this.key(labels);
 
         let instrumentValue = this.getInstrumentValueWithTTL(key);
-        let isNew = false;
+
         const newValue = updater(instrumentValue?.value);
 
         if (instrumentValue === undefined) {
-            const mergedLabels = { ...this.options.commonLabels, ...labels };
             instrumentValue = {
-                labels: Object.freeze(mergedLabels),
+                labels: Object.freeze({ ...this.options.commonLabels, ...labels }),
                 value: newValue,
             };
-            isNew = true;
+            this.values.set(key, instrumentValue);
+            this.context.observer.onTimeseriesAdded(this.name, this.componentsCount);
         } else {
             instrumentValue.value = newValue;
         }
 
         if (this.options.ttl) {
-            instrumentValue.expireAt = Date.now() + this.options.ttl;
+            instrumentValue.expireAt = this.context.now() + this.options.ttl;
         }
+    }
 
-        this.values.set(key, instrumentValue);
-
-        if (isNew) {
-            this.internalMetrics.onTimeseriesAdded(this.name, this.componentsCount);
-        }
+    private key(labels: Labels): string {
+        return labels === EMPTY_LABELS ? "" : generateKey(labels, this.options.commonLabels);
     }
 
     public getValue(labels: Labels): TValue | undefined {
-        const key = generateKey(labels);
+        const key = this.key(labels);
         return this.getInstrumentValueWithTTL(key)?.value;
     }
 
-    public remove(labels: Labels): void {
-        const key = generateKey(labels);
+    public remove(labels: Labels = EMPTY_LABELS): void {
+        const key = this.key(labels);
         this.removeValue(key);
     }
 
     public removeAll(): void {
         const instrumentCount = this.getInstrumentValueCount();
         this.values.clear();
-        this.internalMetrics.onTimeseriesRemoved(this.name, instrumentCount, this.componentsCount);
+        this.context.observer.onTimeseriesRemoved(this.name, instrumentCount, this.componentsCount);
     }
 
     private removeValue(key: string): void {
         if (this.values.delete(key)) {
-            this.internalMetrics.onTimeseriesRemoved(this.name, 1, this.componentsCount);
+            this.context.observer.onTimeseriesRemoved(this.name, 1, this.componentsCount);
         }
     }
 
     private getInstrumentValueWithTTL(key: string): InstrumentValue<TValue> | undefined {
-        if (this.options.ttl) {
-            const instrumentValue = this.values.get(key);
-            if (instrumentValue?.expireAt && instrumentValue.expireAt < Date.now()) {
-                this.removeValue(key);
-                return undefined;
-            }
+        const point = this.values.get(key);
+        if (point?.expireAt !== undefined && point.expireAt <= this.context.now()) {
+            this.removeValue(key);
+            return undefined;
         }
-
-        return this.values.get(key);
+        return point;
     }
 
-    public *getInstrumentValues(): Generator<InstrumentValue<TValue>> {
-        for (const value of this.values.values()) {
-            yield value;
-        }
+    public getInstrumentValues(): IterableIterator<InstrumentValue<TValue>> {
+        return this.options.ttl ? this.liveValues(this.context.now()) : this.values.values();
     }
 
-    public clearExpiredValues(): void {
-        if (!this.options.ttl) {
-            return;
-        }
-
-        const now = Date.now();
-        for (const [key, instrumentValue] of this.values) {
-            if (instrumentValue.expireAt && instrumentValue.expireAt < now) {
+    private *liveValues(now: number): Generator<InstrumentValue<TValue>> {
+        for (const [key, point] of this.values) {
+            if (point.expireAt !== undefined && point.expireAt <= now) {
                 this.removeValue(key);
+            } else {
+                yield point;
             }
         }
     }
@@ -140,5 +138,18 @@ export abstract class InstrumentImpl<TValue = unknown> implements Instrument {
 
     public getInstrumentValueCount(): number {
         return this.values.size;
+    }
+}
+
+export abstract class ScalarInstrument extends InstrumentImpl<number> {
+    public *points() {
+        // A consumer can retain a point without observing later writes to the series.
+        for (const { labels, value } of this.getInstrumentValues()) {
+            yield { labels, value };
+        }
+    }
+
+    public getDebugValue(labels: Labels = EMPTY_LABELS): number | undefined {
+        return this.getValue(labels);
     }
 }

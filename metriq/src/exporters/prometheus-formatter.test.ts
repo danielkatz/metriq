@@ -876,7 +876,7 @@ describe("PrometheusFormatter", () => {
                     histogram_bucket{key="bar",le="1"} 0
                     histogram_bucket{key="bar",le="2"} 0
                     histogram_bucket{key="bar",le="3"} 0
-                    histogram_bucket{key="bar",le="+Inf"} 0
+                    histogram_bucket{key="bar",le="+Inf"} 1
                     histogram_sum{key="bar"} 5
                     histogram_count{key="bar"} 1\n
                 `);
