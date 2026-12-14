@@ -1,7 +1,5 @@
 ---
 "metriq": "minor"
-"@metriq/express": "minor"
-"@metriq/fastify": "minor"
 "@metriq/nestjs": "minor"
 ---
 

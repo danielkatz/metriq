@@ -1,6 +1,7 @@
 import { bench, describe } from "vitest";
 import { PassThrough } from "node:stream";
-import { metriq, prometheusExporter } from "metriq";
+import { metriq } from "metriq";
+import { prometheusExporter } from "metriq/node";
 import pc from "prom-client";
 
 describe.each([10, 100, 1000, 10_000, 100_000, 500_000, 1_000_000])(

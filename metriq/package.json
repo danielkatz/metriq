@@ -8,12 +8,120 @@
   "files": [
     "dist"
   ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "exports": {
     ".": {
-      "require": "./dist/index.js",
-      "import": "./dist/index.mjs",
-      "types": "./dist/index.d.ts"
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "./node": {
+      "import": {
+        "types": "./dist/node.d.mts",
+        "default": "./dist/node.mjs"
+      },
+      "require": {
+        "types": "./dist/node.d.ts",
+        "default": "./dist/node.js"
+      }
+    },
+    "./express": {
+      "import": {
+        "types": "./dist/express.d.mts",
+        "default": "./dist/express.mjs"
+      },
+      "require": {
+        "types": "./dist/express.d.ts",
+        "default": "./dist/express.js"
+      }
+    },
+    "./fastify": {
+      "import": {
+        "types": "./dist/fastify.d.mts",
+        "default": "./dist/fastify.mjs"
+      },
+      "require": {
+        "types": "./dist/fastify.d.ts",
+        "default": "./dist/fastify.js"
+      }
+    },
+    "./koa": {
+      "import": {
+        "types": "./dist/koa.d.mts",
+        "default": "./dist/koa.mjs"
+      },
+      "require": {
+        "types": "./dist/koa.d.ts",
+        "default": "./dist/koa.js"
+      }
+    },
+    "./hono": {
+      "import": {
+        "types": "./dist/hono.d.mts",
+        "default": "./dist/hono.mjs"
+      },
+      "require": {
+        "types": "./dist/hono.d.ts",
+        "default": "./dist/hono.js"
+      }
     }
+  },
+  "typesVersions": {
+    "*": {
+      "node": [
+        "./dist/node.d.ts"
+      ],
+      "express": [
+        "./dist/express.d.ts"
+      ],
+      "fastify": [
+        "./dist/fastify.d.ts"
+      ],
+      "koa": [
+        "./dist/koa.d.ts"
+      ],
+      "hono": [
+        "./dist/hono.d.ts"
+      ]
+    }
+  },
+  "peerDependencies": {
+    "express": "^4.0.0 || ^5.0.0",
+    "fastify": "^4.0.0 || ^5.0.0",
+    "koa": "^2.0.0 || ^3.0.0",
+    "hono": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "express": {
+      "optional": true
+    },
+    "fastify": {
+      "optional": true
+    },
+    "koa": {
+      "optional": true
+    },
+    "hono": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/koa": "^2.15.0",
+    "@types/node": "^22.10.7",
+    "@types/supertest": "^6.0.2",
+    "express": "^4.21.2",
+    "fastify": "^5.2.1",
+    "hono": "^4.7.0",
+    "koa": "^2.15.3",
+    "supertest": "^7.0.0"
   },
   "scripts": {
     "build": "tsup --tsconfig ./tsconfig.build.json",
@@ -28,8 +136,10 @@
   "keywords": [
     "monitoring",
     "prometheus",
+    "openmetrics",
     "metrics",
     "nodejs",
+    "web-standards",
     "fast",
     "scalable"
   ],

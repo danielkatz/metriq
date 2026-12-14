@@ -14,8 +14,6 @@
     "format": "prettier --write \"src/**/*.ts\""
   },
   "dependencies": {
-    "@metriq/express": "*",
-    "@metriq/fastify": "*",
     "express": "^4.21.2",
     "fastify": "^5.2.1",
     "metriq": "*",

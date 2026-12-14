@@ -1,12 +1,11 @@
 import { it, expect, describe } from "vitest";
 import Fastify from "fastify";
 import dedent from "dedent";
-import { metriq } from "metriq";
-import { prometheus } from "./fastify-adapter";
+import { metriq } from "../index";
+import { prometheus } from "./fastify";
 
-describe("Fastify adapter", () => {
+describe("Fastify adapter (metriq/fastify)", () => {
     it("should return metrics in prometheus format with correct content type and status", async () => {
-        // Arrange
         const metrics = metriq();
         const app = Fastify();
         app.get("/metrics", prometheus(metrics));
@@ -14,10 +13,8 @@ describe("Fastify adapter", () => {
         const counter = metrics.createCounter("test_counter", "A test counter");
         counter.increment();
 
-        // Act
         const response = await app.inject({ method: "GET", url: "/metrics" });
 
-        // Assert
         expect(response.statusCode).toBe(200);
         expect(response.headers["content-type"]).toBe("text/plain; version=0.0.4; charset=utf-8");
         expect(response.body).toContain("# TYPE metriq_last_scrape_duration_seconds gauge");

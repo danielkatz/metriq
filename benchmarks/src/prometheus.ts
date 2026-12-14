@@ -1,5 +1,5 @@
 import { metriq } from "metriq";
-import { prometheus } from "@metriq/express";
+import { prometheus } from "metriq/express";
 import express, { Request, Response, NextFunction } from "express";
 import pc from "prom-client";
 

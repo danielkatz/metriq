@@ -3,7 +3,7 @@
 
 import express from "express";
 import { metriq } from "metriq";
-import { prometheus } from "@metriq/express";
+import { prometheus } from "metriq/express";
 
 const app = express();
 const metrics = metriq();

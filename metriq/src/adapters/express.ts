@@ -1,6 +1,7 @@
 import { pipeline } from "node:stream/promises";
-import { Request, Response, NextFunction, RequestHandler } from "express";
-import { Metrics, scrapeHandler } from "metriq";
+import type { Request, Response, NextFunction, RequestHandler } from "express";
+import type { Metrics } from "../metrics";
+import { scrapeHandler } from "../node";
 
 export const prometheus = (metrics: Metrics): RequestHandler => {
     const handler = scrapeHandler(metrics);
