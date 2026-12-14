@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/metriq.svg)](https://www.npmjs.com/package/metriq)
 [![License](https://img.shields.io/npm/l/metriq.svg)](https://www.npmjs.com/package/metriq)
 
-A high-performance TypeScript metrics collection library designed for heavy workloads. Metriq provides a modern, type-safe API for collecting and exposing metrics with exceptional performance characteristics.
+A high-performance TypeScript metrics collection library designed for heavy workloads. Metriq provides a modern, type-safe API for collecting and exposing metrics with exceptional performance characteristics across Node.js and Web Standards runtimes.
 
 ## ⚡ Performance
 
@@ -14,6 +14,8 @@ A high-performance TypeScript metrics collection library designed for heavy work
 
 ## 🔑 Key Features
 
+- **Web Standards First**: Zero Node.js dependencies in the root entry point (`Request` / `Response` / `ReadableStream`)
+- **Built-in Framework Subpaths**: `metriq/node`, `metriq/express`, `metriq/fastify`, `metriq/koa`, `metriq/hono`
 - **TTL Support**: Supports removal of least recently used timeseries
 - **Dynamic Labels**: Supports optional labels on the fly
 - **Testable Design**: No singletons, simple access to metric values
@@ -22,11 +24,7 @@ A high-performance TypeScript metrics collection library designed for heavy work
 ## 📦 Installation
 
 ```bash
-# Core library
 npm install metriq
-
-# Express middleware
-npm install @metriq/express
 ```
 
 ## 🚀 Quick Start
@@ -34,7 +32,7 @@ npm install @metriq/express
 ```typescript
 import express from "express";
 import { metriq } from "metriq";
-import { prometheus } from "@metriq/express";
+import { prometheus } from "metriq/express";
 
 // Initialize metrics
 const metrics = metriq({
@@ -64,6 +62,122 @@ app.listen(3000);
 
 // Access metric values (great for testing)
 console.log(requests.getDebugValue({ method: "GET", path: "/api/users" }));
+```
+
+## 🌐 Framework Integrations
+
+Every entry point exports `prometheus(metrics)` returning the idiomatic handler for that runtime or framework.
+
+### Web Standards (`metriq`)
+
+`prometheus(metrics)` returns `(request?: Request) => Response` backed by a pull-based `ReadableStream<Uint8Array>`, with zero `node:*` imports.
+
+```typescript
+import { metriq, prometheus } from "metriq";
+
+const metrics = metriq();
+const handleMetrics = prometheus(metrics);
+
+// Next.js App Router (app/metrics/route.ts)
+export const GET = handleMetrics;
+
+// SvelteKit / Astro
+export const GET = ({ request }: { request: Request }) => handleMetrics(request);
+
+// Remix / React Router
+export const loader = ({ request }: { request: Request }) => handleMetrics(request);
+
+// Elysia
+app.get("/metrics", ({ request }) => handleMetrics(request));
+
+// Bun.serve / Deno.serve / Cloudflare Workers
+export default {
+    fetch(request: Request) {
+        if (new URL(request.url).pathname === "/metrics") {
+            return handleMetrics(request);
+        }
+        return new Response("Not Found", { status: 404 });
+    },
+};
+```
+
+### Hono (`metriq/hono`)
+
+Runtime-universal (uses Web Streams — works on Cloudflare Workers, Deno, Bun, and Node.js):
+
+```typescript
+import { Hono } from "hono";
+import { metriq } from "metriq";
+import { prometheus } from "metriq/hono";
+
+const metrics = metriq();
+const app = new Hono();
+app.get("/metrics", prometheus(metrics));
+```
+
+### Node.js `http` (`metriq/node`)
+
+Uses `node:stream` `Readable` directly for maximum throughput:
+
+```typescript
+import { createServer } from "node:http";
+import { metriq } from "metriq";
+import { prometheus } from "metriq/node";
+
+const metrics = metriq();
+createServer(prometheus(metrics)).listen(3000);
+```
+
+### Express (`metriq/express`)
+
+```typescript
+import express from "express";
+import { metriq } from "metriq";
+import { prometheus } from "metriq/express";
+
+const metrics = metriq();
+const app = express();
+app.get("/metrics", prometheus(metrics));
+```
+
+### Fastify (`metriq/fastify`)
+
+```typescript
+import Fastify from "fastify";
+import { metriq } from "metriq";
+import { prometheus } from "metriq/fastify";
+
+const metrics = metriq();
+const app = Fastify();
+app.get("/metrics", prometheus(metrics));
+```
+
+### Koa (`metriq/koa`)
+
+```typescript
+import Koa from "koa";
+import { metriq } from "metriq";
+import { prometheus } from "metriq/koa";
+
+const metrics = metriq();
+const app = new Koa();
+app.use(prometheus(metrics));
+```
+
+### NestJS (`@metriq/nestjs`)
+
+For NestJS dependency injection, install the dedicated [`@metriq/nestjs`](../adapters/nestjs/README.md) package.
+
+### Custom Adapters (`scrapeHandler`)
+
+For any other framework, create a handler with `scrapeHandler(metrics)` and call `.scrape(acceptHeader)` per request for automatic Prometheus/OpenMetrics content negotiation and streaming:
+
+- `import { scrapeHandler } from "metriq"` — `scrapeHandler(metrics).scrape(acceptHeader)` returns `{ contentType, stream: ReadableStream<Uint8Array> }`
+- `import { scrapeHandler } from "metriq/node"` — `scrapeHandler(metrics).scrape(acceptHeader)` returns `{ contentType, stream: Readable }`
+
+```typescript
+const handler = scrapeHandler(metrics);
+const { contentType, stream } = handler.scrape(acceptHeader);
 ```
 
 ## 📊 Instruments
@@ -150,28 +264,6 @@ const metrics = metriq({
 });
 ```
 
-## 🌐 Standalone usage
-
-The core is usable without any adapter. Use `scrapeHandler` for protocol negotiation (Accept header) and streaming:
-
-```typescript
-import { createServer } from "node:http";
-import { metriq, scrapeHandler } from "metriq";
-
-const metrics = metriq();
-const handler = scrapeHandler(metrics);
-
-createServer((req, res) => {
-    const { contentType, stream } = handler.scrape(req.headers.accept);
-    res.setHeader("Content-Type", contentType);
-    stream.pipe(res);
-}).listen(3000);
-```
-
-## 📝 Custom adapters
-
-Adapters only need to pass the request `Accept` header to `scrapeHandler(metrics).scrape(acceptHeader)` and write the returned `{ contentType, stream }` to the framework response. The included adapters (Express, Fastify, NestJS) are convenience wrappers; use the core `scrapeHandler` API to integrate with any server.
-
 ## 📊 Registry
 
 ```typescript
@@ -189,11 +281,3 @@ const registry = metrics.createRegistry({
 // Create a counter in the registry
 registry.createCounter("counter", "help text");
 ```
-
-## 📚 Adapters
-
-Convenience adapters that wire `scrapeHandler` to framework-specific APIs:
-
-- [`@metriq/express`](adapters/express/README.md) - Express
-- [`@metriq/fastify`](adapters/fastify/README.md) - Fastify
-- [`@metriq/nestjs`](adapters/nestjs/README.md) - NestJS

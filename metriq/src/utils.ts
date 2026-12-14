@@ -1,4 +1,3 @@
-import { Readable } from "node:stream";
 import { Labels } from "./types";
 
 export async function consumeAsyncStringGenerator(stream: AsyncGenerator<string>): Promise<string> {
@@ -11,22 +10,21 @@ export async function consumeAsyncStringGenerator(stream: AsyncGenerator<string>
     return data;
 }
 
-export function consumeStringStream(stream: Readable): Promise<string> {
-    return new Promise((resolve, reject) => {
-        let data = "";
+export async function consumeWebStream(stream: ReadableStream<Uint8Array>): Promise<string> {
+    const reader = stream.getReader();
+    const decoder = new TextDecoder();
+    let data = "";
 
-        stream.on("data", (chunk) => {
-            data += chunk;
-        });
+    for (;;) {
+        const { value, done } = await reader.read();
+        if (done) {
+            break;
+        }
+        data += decoder.decode(value, { stream: true });
+    }
 
-        stream.on("end", () => {
-            resolve(data);
-        });
-
-        stream.on("error", (error) => {
-            reject(error);
-        });
-    });
+    data += decoder.decode();
+    return data;
 }
 
 export function generateKey(labels: Labels): string {

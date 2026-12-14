@@ -1,4 +1,4 @@
-FROM node:20-slim
+FROM node:22-slim
 
 WORKDIR /app
 
@@ -6,22 +6,19 @@ WORKDIR /app
 COPY package*.json ./
 COPY tsconfig*.json ./
 
-# Copy all package.json files from monorepo
-COPY packages/metriq/package*.json ./packages/metriq/
-COPY packages/adapters/express/package*.json ./packages/adapters/express/
+# Copy workspace package.json files
+COPY metriq/package*.json ./metriq/
 COPY benchmarks/package*.json ./benchmarks/
 
 # Install dependencies
 RUN npm install
 
 # Copy source files
-COPY packages/metriq ./packages/metriq
-COPY packages/adapters/express ./packages/adapters/express
+COPY metriq ./metriq
 COPY benchmarks ./benchmarks
 
 # Build packages in correct order
-RUN npm run build -w packages/metriq
-RUN npm run build -w packages/adapters/express
+RUN npm run build -w metriq
 RUN npm run build -w benchmarks
 
 WORKDIR /app/benchmarks

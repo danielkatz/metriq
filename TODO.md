@@ -23,10 +23,14 @@
 - [x] Internal metrics
     - [x] Exposure bytes and duration
     - [x] Sample count
-- [x] Adapters
-    - [x] Express
-    - [x] Fastify
-    - [x] NestJS
+- [x] Adapters & Framework Integrations
+    - [x] Web Standards (Fetch API / ReadableStream)
+    - [x] Node HTTP (`metriq/node`)
+    - [x] Express (`metriq/express`)
+    - [x] Fastify (`metriq/fastify`)
+    - [x] Koa (`metriq/koa`)
+    - [x] Hono (`metriq/hono`)
+    - [x] NestJS (`@metriq/nestjs`)
 - [ ] Documentation
     - [x] README
     - [x] Examples

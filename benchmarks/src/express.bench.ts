@@ -4,7 +4,7 @@ import { pipeline } from "node:stream/promises";
 import express from "express";
 import getPort from "get-port";
 import { metriq } from "metriq";
-import { prometheus } from "@metriq/express";
+import { prometheus } from "metriq/express";
 import pc from "prom-client";
 
 const CARDINALITIES = [10, 100, 1000, 10_000, 100_000, 500_000, 1_000_000];

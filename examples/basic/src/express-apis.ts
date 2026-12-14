@@ -1,6 +1,6 @@
 import express from "express";
 import { metriq } from "metriq";
-import { prometheus } from "@metriq/express";
+import { prometheus } from "metriq/express";
 
 // Initialize metrics
 const metrics = metriq({

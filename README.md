@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/metriq.svg)](https://www.npmjs.com/package/metriq)
 [![License](https://img.shields.io/npm/l/metriq.svg)](https://www.npmjs.com/package/metriq)
 
-A high-performance TypeScript metrics collection library designed for heavy workloads. Metriq provides a modern, type-safe API for collecting and exposing metrics with exceptional performance characteristics.
+A high-performance TypeScript metrics collection library designed for heavy workloads. Metriq provides a modern, type-safe API for collecting and exposing metrics with exceptional performance characteristics across Node.js and Web Standards runtimes.
 
 ## ⚡ Performance
 
@@ -14,6 +14,7 @@ A high-performance TypeScript metrics collection library designed for heavy work
 
 ## 🔑 Key Features
 
+- **Web Standards & Multi-Framework**: Zero Node dependencies in core; works out of the box with Fetch API runtimes and includes built-in subpaths for Node, Express, Fastify, Koa, and Hono
 - **TTL Support**: Supports removal of least recently used timeseries
 - **Dynamic Labels**: Supports optional labels on the fly
 - **Testable Design**: No singletons, simple access to metric values
@@ -21,19 +22,16 @@ A high-performance TypeScript metrics collection library designed for heavy work
 
 ## 📚 Packages
 
-- [`metriq`](metriq/README.md) - Core metrics collection library
-- [`@metriq/express`](adapters/express/README.md) - Express adapter
-- [`@metriq/fastify`](adapters/fastify/README.md) - Fastify adapter
-- [`@metriq/nestjs`](adapters/nestjs/README.md) - NestJS adapter
+- [`metriq`](metriq/README.md) - Core metrics library + built-in integrations (`metriq`, `metriq/node`, `metriq/express`, `metriq/fastify`, `metriq/koa`, `metriq/hono`)
+- [`@metriq/nestjs`](adapters/nestjs/README.md) - NestJS DI module adapter
 
 ## 📦 Usage
 
 ```bash
-# Core library
 npm install metriq
 
-# Optional: convenience adapters for Express, Fastify, NestJS
-npm install @metriq/express
+# Optional: NestJS module adapter
+npm install @metriq/nestjs
 ```
 
 ## 🚀 Quick Start
@@ -41,7 +39,7 @@ npm install @metriq/express
 ```typescript
 import express from "express";
 import { metriq } from "metriq";
-import { prometheus } from "@metriq/express";
+import { prometheus } from "metriq/express";
 
 // Initialize metrics
 const metrics = metriq({
@@ -73,9 +71,35 @@ app.listen(3000);
 console.log(requests.getDebugValue({ method: "GET", path: "/api/users" }));
 ```
 
+### Web Standards (Next.js, Hono, Elysia, SvelteKit, Astro, Deno, Bun, Workers)
+
+```typescript
+import { metriq, prometheus } from "metriq";
+
+const metrics = metriq();
+const handleMetrics = prometheus(metrics);
+
+// Next.js App Router (app/metrics/route.ts)
+export const GET = handleMetrics;
+
+// Hono (or use `import { prometheus } from "metriq/hono"`)
+app.get("/metrics", (c) => handleMetrics(c.req.raw));
+
+// Elysia
+app.get("/metrics", ({ request }) => handleMetrics(request));
+
+// SvelteKit / Astro
+export const GET = ({ request }: { request: Request }) => handleMetrics(request);
+
+// Remix / React Router
+export const loader = ({ request }: { request: Request }) => handleMetrics(request);
+```
+
+See [`metriq/README.md`](metriq/README.md) for Node `http`, Fastify, Koa, Hono, and custom adapter examples.
+
 ## 🛠️ Development
 
-This repository uses npm workspaces. To get started:
+This repository uses npm workspaces (targeting Node 22+). To get started:
 
 ```bash
 # Install dependencies

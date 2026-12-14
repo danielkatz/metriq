@@ -1,6 +1,6 @@
 import Fastify from "fastify";
 import { metriq } from "metriq";
-import { prometheus } from "@metriq/fastify";
+import { prometheus } from "metriq/fastify";
 
 // Initialize metrics
 const metrics = metriq();

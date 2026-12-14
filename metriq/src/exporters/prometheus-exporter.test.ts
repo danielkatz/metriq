@@ -1,11 +1,22 @@
 import { it, expect, describe, beforeEach } from "vitest";
 import { Buffer } from "node:buffer";
-import { metriq, prometheusExporter } from "metriq";
+import { PassThrough, Readable } from "node:stream";
+import { metriq } from "../index";
+import { prometheusExporter } from "../node";
 import { PrometheusExporter } from "./prometheus-exporter";
 import { MetricsImpl } from "../metrics";
 import { InternalMetricsImpl } from "../internal-metrics";
-import { consumeStringStream } from "../utils";
-import { PassThrough } from "node:stream";
+
+function consumeNodeStream(stream: Readable): Promise<string> {
+    return new Promise((resolve, reject) => {
+        let data = "";
+        stream.on("data", (chunk) => {
+            data += chunk;
+        });
+        stream.on("end", () => resolve(data));
+        stream.on("error", reject);
+    });
+}
 
 describe("Prometheus exporter", () => {
     let metrics: MetricsImpl;
@@ -20,11 +31,9 @@ describe("Prometheus exporter", () => {
         });
 
         it("should return metrics in prometheus format with correct content type and status", async () => {
-            // Act
             const stream = exporter.generateStream();
-            const content = await consumeStringStream(stream);
+            const content = await consumeNodeStream(stream);
 
-            // Assert
             expect(content.length).toBeGreaterThan(0);
             expect(content).toContain(internalMetrics.scrapeDurationGauge.name);
             expect(content).toContain(internalMetrics.scrapeBytesGauge.name);
@@ -33,11 +42,9 @@ describe("Prometheus exporter", () => {
         });
 
         it("should update the metrics on scrape", async () => {
-            // Act
             const stream = exporter.generateStream();
-            const content = await consumeStringStream(stream);
+            const content = await consumeNodeStream(stream);
 
-            // Assert
             expect(content.length).toBeGreaterThan(0);
             expect(internalMetrics.scrapeCount.getDebugValue({})).toBe(1);
             expect(internalMetrics.scrapeBytesGauge.getDebugValue({})).toBeGreaterThan(0);
@@ -45,43 +52,35 @@ describe("Prometheus exporter", () => {
         });
 
         it("should count scrapes", async () => {
-            // Act
-            await consumeStringStream(exporter.generateStream());
-            await consumeStringStream(exporter.generateStream());
-            await consumeStringStream(exporter.generateStream());
+            await consumeNodeStream(exporter.generateStream());
+            await consumeNodeStream(exporter.generateStream());
+            await consumeNodeStream(exporter.generateStream());
 
-            // Assert
             expect(internalMetrics.scrapeCount.getDebugValue({})).toBe(3);
         });
 
         it("should count bytes scraped", async () => {
-            // Act
             const stream = exporter.generateStream();
-            const content = await consumeStringStream(stream);
+            const content = await consumeNodeStream(stream);
 
-            // Assert
             const totalBytes = Buffer.byteLength(content);
             expect(totalBytes).toBeGreaterThan(0);
             expect(internalMetrics.scrapeBytesGauge.getDebugValue({})).toBe(totalBytes);
         });
 
         it("should expose custom metrics", async () => {
-            // Act
             const customMetric = metrics.createCounter("custom_metric", "A custom metric");
             const stream = exporter.generateStream();
-            const content = await consumeStringStream(stream);
+            const content = await consumeNodeStream(stream);
 
-            // Assert
             expect(content).toContain(customMetric.name);
         });
 
         it("writeToStream should write to stream", async () => {
-            // Act
             const stream = new PassThrough();
             await exporter.writeToStream(stream);
-            const content = await consumeStringStream(stream);
+            const content = await consumeNodeStream(stream);
 
-            // Assert
             const totalBytes = Buffer.byteLength(content);
             expect(totalBytes).toBeGreaterThan(0);
             expect(internalMetrics.scrapeBytesGauge.getDebugValue({})).toBe(totalBytes);
@@ -99,11 +98,9 @@ describe("Prometheus exporter", () => {
         });
 
         it("should not expose internal metrics", async () => {
-            // Act
             const stream = exporter.generateStream();
-            const content = await consumeStringStream(stream);
+            const content = await consumeNodeStream(stream);
 
-            // Assert
             expect(internalMetrics.scrapeDurationGauge).toBeUndefined();
             expect(internalMetrics.scrapeBytesGauge).toBeUndefined();
             expect(internalMetrics.scrapeCount).toBeUndefined();

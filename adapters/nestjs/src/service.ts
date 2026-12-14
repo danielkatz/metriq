@@ -1,10 +1,11 @@
 import { Injectable, StreamableFile } from "@nestjs/common";
-import { Metrics, ScrapeHandler, scrapeHandler } from "metriq";
+import { Metrics } from "metriq";
+import { NodeScrapeHandler, scrapeHandler } from "metriq/node";
 import { InjectMetriq } from "./decorators";
 
 @Injectable()
 export class MetricsService {
-    private readonly handler: ScrapeHandler;
+    private readonly handler: NodeScrapeHandler;
 
     constructor(@InjectMetriq() private readonly metrics: Metrics) {
         this.handler = scrapeHandler(this.metrics);

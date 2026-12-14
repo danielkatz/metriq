@@ -1,6 +1,6 @@
 import Fastify from "fastify";
 import { metriq } from "metriq";
-import { prometheus } from "@metriq/fastify";
+import { prometheus } from "metriq/fastify";
 
 // Extend FastifyRequest to store the start time
 declare module "fastify" {

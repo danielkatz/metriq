@@ -3,9 +3,9 @@ import { pipeline } from "node:stream/promises";
 import { Buffer } from "node:buffer";
 import { MetricsImpl } from "../metrics";
 import { MetricsFormatter } from "./metrics-formatter";
+import { PROMETHEUS_CONTENT_TYPE, OPENMETRICS_CONTENT_TYPE } from "./content-negotiation";
 
-export const PROMETHEUS_CONTENT_TYPE = "text/plain; version=0.0.4; charset=utf-8";
-export const OPENMETRICS_CONTENT_TYPE = "application/openmetrics-text; version=1.0.0; charset=utf-8";
+export { PROMETHEUS_CONTENT_TYPE, OPENMETRICS_CONTENT_TYPE };
 
 export interface PrometheusExporter {
     contentType: string;
