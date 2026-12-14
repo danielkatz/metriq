@@ -81,8 +81,11 @@ const handleMetrics = prometheus(metrics);
 // Next.js App Router (app/metrics/route.ts)
 export const GET = handleMetrics;
 
-// SvelteKit / Astro / Remix / React Router
+// SvelteKit / Astro
 export const GET = ({ request }: { request: Request }) => handleMetrics(request);
+
+// Remix / React Router
+export const loader = ({ request }: { request: Request }) => handleMetrics(request);
 
 // Elysia
 app.get("/metrics", ({ request }) => handleMetrics(request));
@@ -167,10 +170,15 @@ For NestJS dependency injection, install the dedicated [`@metriq/nestjs`](../ada
 
 ### Custom Adapters (`scrapeHandler`)
 
-For any other framework, use `scrapeHandler(metrics)` for automatic Prometheus/OpenMetrics content negotiation and streaming:
+For any other framework, create a handler with `scrapeHandler(metrics)` and call `.scrape(acceptHeader)` per request for automatic Prometheus/OpenMetrics content negotiation and streaming:
 
-- `import { scrapeHandler } from "metriq"` — returns `{ contentType, stream: ReadableStream<Uint8Array> }`
-- `import { scrapeHandler } from "metriq/node"` — returns `{ contentType, stream: Readable }`
+- `import { scrapeHandler } from "metriq"` — `scrapeHandler(metrics).scrape(acceptHeader)` returns `{ contentType, stream: ReadableStream<Uint8Array> }`
+- `import { scrapeHandler } from "metriq/node"` — `scrapeHandler(metrics).scrape(acceptHeader)` returns `{ contentType, stream: Readable }`
+
+```typescript
+const handler = scrapeHandler(metrics);
+const { contentType, stream } = handler.scrape(acceptHeader);
+```
 
 ## 📊 Instruments
 

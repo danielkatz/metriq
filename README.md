@@ -88,8 +88,11 @@ app.get("/metrics", (c) => handleMetrics(c.req.raw));
 // Elysia
 app.get("/metrics", ({ request }) => handleMetrics(request));
 
-// SvelteKit / Astro / Remix / React Router
+// SvelteKit / Astro
 export const GET = ({ request }: { request: Request }) => handleMetrics(request);
+
+// Remix / React Router
+export const loader = ({ request }: { request: Request }) => handleMetrics(request);
 ```
 
 See [`metriq/README.md`](metriq/README.md) for Node `http`, Fastify, Koa, Hono, and custom adapter examples.
