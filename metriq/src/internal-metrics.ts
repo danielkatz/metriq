@@ -3,8 +3,6 @@ import { Gauge, GaugeImpl } from "./instruments/gauge";
 import { RegistryImpl } from "./registry";
 
 export interface InternalMetrics {
-    registerInstruments(): void;
-
     onInstrumentAdded(): void;
     onInstrumentRemoved(): void;
     onTimeseriesAdded(instrumentName: string, componentCount: number): void;
@@ -18,47 +16,32 @@ type MetricLabels = {
 };
 
 export class InternalMetricsImpl implements InternalMetrics {
-    private readonly registry: RegistryImpl;
-
     public readonly metricGauge: GaugeImpl;
     public readonly timeseriesGauge: GaugeImpl<MetricLabels>;
     public readonly sampleGauge: GaugeImpl<MetricLabels>;
 
-    public scrapeBytesGauge!: Gauge;
-    public scrapeDurationGauge!: Gauge;
-    public scrapeCount!: Counter;
+    public readonly scrapeBytesGauge: Gauge;
+    public readonly scrapeDurationGauge: Gauge;
+    public readonly scrapeCount: Counter;
 
-    constructor(registry: RegistryImpl) {
-        this.registry = registry;
-
-        this.metricGauge = new GaugeImpl("metriq_metrics_count", "Current number of metrics registered", registry);
-        this.timeseriesGauge = new GaugeImpl<MetricLabels>(
-            "metriq_timeseries_count",
-            "Current number of timeseries registered",
-            registry,
-        );
-        this.sampleGauge = new GaugeImpl<MetricLabels>(
+    constructor(registry: RegistryImpl, scrapeRegistry: RegistryImpl) {
+        this.sampleGauge = registry.createGauge<MetricLabels>(
             "metriq_samples_count",
             "Current number of samples registered",
-            registry,
         );
-    }
+        this.timeseriesGauge = registry.createGauge<MetricLabels>(
+            "metriq_timeseries_count",
+            "Current number of timeseries registered",
+        );
+        this.metricGauge = registry.createGauge("metriq_metrics_count", "Current number of metrics registered");
+        this.metricGauge.increment(registry.getInstruments().length);
 
-    public registerInstruments() {
-        this.registry["registerInstrument"](this.sampleGauge);
-        this.registry["registerInstrument"](this.timeseriesGauge);
-        this.registry["registerInstrument"](this.metricGauge);
-
-        // Meta metrics need to be counted manually
-        this.metricGauge.increment(this.registry.getInstrumentsCount());
-
-        // Scrape metrics
-        this.scrapeCount = this.registry.createCounter("metriq_scrapes_total", "Number of scrapes since startup");
-        this.scrapeBytesGauge = this.registry.createGauge(
+        this.scrapeCount = scrapeRegistry.createCounter("metriq_scrapes_total", "Number of scrapes since startup");
+        this.scrapeBytesGauge = scrapeRegistry.createGauge(
             "metriq_last_scrape_bytes",
             "Bytes returned during last scrape",
         );
-        this.scrapeDurationGauge = this.registry.createGauge(
+        this.scrapeDurationGauge = scrapeRegistry.createGauge(
             "metriq_last_scrape_duration_seconds",
             "Duration of last scrape in seconds",
         );
@@ -90,8 +73,6 @@ export class InternalMetricsImpl implements InternalMetrics {
 }
 
 export class InternalMetricsNoop implements InternalMetrics {
-    public registerInstruments() {}
-
     public onInstrumentAdded() {}
     public onInstrumentRemoved() {}
     public onTimeseriesAdded() {}

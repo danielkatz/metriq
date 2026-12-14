@@ -1,6 +1,5 @@
-import { Instrument, InstrumentImpl, InstrumentOptions } from "../instrument";
-import { RegistryImpl } from "../../registry";
-import { HasRequiredKeys, Labels, RequiredLabels } from "../../types";
+import { EMPTY_LABELS, Instrument, InstrumentContext, InstrumentImpl, InstrumentOptions } from "../instrument";
+import { LabelArgs, Labels, RequiredLabels, ObservationArgs } from "../../types";
 import { getLabelsAndRequiredValue } from "../../utils";
 import { CumulativeDigest, QuantileDigest, SlidingWindowDigest } from "./digest";
 import { DEFAULT_COMPRESSION } from "./tdigest";
@@ -39,48 +38,32 @@ export type SummaryOptions = InstrumentOptions & {
 };
 
 export type SummaryDebugValue = {
-    percentiles: Readonly<Map<number, number>>;
+    percentiles: ReadonlyMap<number, number>;
     sum: number;
     count: number;
 };
 
-export type SummaryValue = {
+type SummaryState = {
     digest: QuantileDigest | undefined;
     sum: number;
     count: number;
 };
 
-interface BaseSummary<T extends Labels> extends Instrument {
-    getDebugValue(labels: RequiredLabels<T>): Readonly<SummaryDebugValue> | undefined;
+export interface Summary<T extends Labels = Labels> extends Instrument<T> {
+    observe(...args: ObservationArgs<T>): void;
+    getDebugValue(...args: LabelArgs<T>): Readonly<SummaryDebugValue> | undefined;
 }
 
-interface SummaryWithRequiredLabels<T extends Labels> extends BaseSummary<T> {
-    observe(labels: RequiredLabels<T>, value: number): void;
-}
-
-interface SummaryWithOptionalLabels extends SummaryWithRequiredLabels<Labels> {
-    observe(value: number): void;
-    observe(labels: Labels, value: number): void;
-}
-
-export type Summary<T extends Labels = Labels> =
-    HasRequiredKeys<T> extends true ? SummaryWithRequiredLabels<T> : SummaryWithOptionalLabels;
-
-export class SummaryImpl<T extends Labels = Labels>
-    extends InstrumentImpl<SummaryValue>
-    implements SummaryWithOptionalLabels
-{
+export class SummaryImpl<T extends Labels = Labels> extends InstrumentImpl<SummaryState> implements Summary<T> {
     public readonly percentiles: Readonly<number[]>;
     public readonly maxAgeSeconds: number | undefined;
     public readonly ageBuckets: number | undefined;
     public readonly compression: number;
 
-    constructor(name: string, description: string, registry: RegistryImpl, options?: Partial<SummaryOptions>) {
-        super(name, description, registry, options);
+    public readonly kind = "summary";
 
-        if (this.options.commonLabels && "quantile" in this.options.commonLabels) {
-            throw new Error("Label quantile is reserved");
-        }
+    constructor(name: string, description: string, context: InstrumentContext, options?: Partial<SummaryOptions>) {
+        super(name, description, context, options);
 
         this.percentiles = parsePercentiles(options?.percentiles);
         this.maxAgeSeconds = parseMaxAgeSeconds(options?.maxAgeSeconds);
@@ -90,10 +73,9 @@ export class SummaryImpl<T extends Labels = Labels>
         this.componentsCount = this.percentiles.length + 2;
     }
 
-    public observe(value: number): void;
-    public observe(labels: RequiredLabels<T>, value: number): void;
+    public observe(...args: ObservationArgs<T>): void;
     public observe(labelsOrValue?: number | RequiredLabels<T>, maybeValue?: number): void {
-        const [labels = {}, value] = getLabelsAndRequiredValue(labelsOrValue, maybeValue);
+        const [labels = EMPTY_LABELS, value] = getLabelsAndRequiredValue(labelsOrValue, maybeValue);
 
         this.updateValue(labels, (values) => {
             if (typeof values === "undefined") {
@@ -112,7 +94,17 @@ export class SummaryImpl<T extends Labels = Labels>
         });
     }
 
-    public getDebugValue(labels: RequiredLabels<T>): Readonly<SummaryDebugValue> | undefined {
+    private readValue({ count, sum, digest }: SummaryState) {
+        return { count, sum, quantiles: digest?.quantiles(this.percentiles) ?? [] };
+    }
+
+    public *points() {
+        for (const { labels, value } of this.getInstrumentValues()) {
+            yield { labels, value: this.readValue(value) };
+        }
+    }
+
+    public getDebugValue(labels: Labels = EMPTY_LABELS): Readonly<SummaryDebugValue> | undefined {
         const values = super.getValue(labels);
         if (typeof values === "undefined") {
             return undefined;
@@ -120,7 +112,7 @@ export class SummaryImpl<T extends Labels = Labels>
 
         const percentiles = new Map<number, number>();
         if (this.percentiles.length > 0 && values.digest) {
-            const computed = values.digest.quantiles(this.percentiles);
+            const computed = this.readValue(values).quantiles;
             for (let i = 0; i < this.percentiles.length; i++) {
                 percentiles.set(this.percentiles[i], computed[i]);
             }

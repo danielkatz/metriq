@@ -1,4 +1,4 @@
-import { MetricsImpl } from "../metrics";
+import type { MetricSource } from "../collection";
 import { MetricsFormatter } from "../exporters/metrics-formatter";
 import { PrometheusFormatterImpl } from "../exporters/prometheus-formatter";
 import { OpenMetricsFormatterImpl } from "../exporters/openmetrics-formatter";
@@ -17,11 +17,11 @@ export interface ScrapeHandler {
 export type FetchHandler = (request?: Request) => Response;
 
 export class WebScrapeHandlerImpl implements ScrapeHandler {
-    private readonly metrics: MetricsImpl;
+    private readonly metrics: MetricSource;
     private readonly prometheusFormatter: MetricsFormatter;
     private readonly openMetricsFormatter: MetricsFormatter;
 
-    constructor(metrics: MetricsImpl) {
+    constructor(metrics: MetricSource) {
         this.metrics = metrics;
         this.prometheusFormatter = new PrometheusFormatterImpl(metrics);
         this.openMetricsFormatter = new OpenMetricsFormatterImpl(metrics);

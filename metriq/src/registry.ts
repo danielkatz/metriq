@@ -1,6 +1,8 @@
-import { InstrumentImpl, InstrumentOptions } from "./instruments/instrument";
+import type { CollectedMetric } from "./collection";
+import type { InternalMetrics } from "./internal-metrics";
+import { InstrumentContext, InstrumentOptions } from "./instruments/instrument";
 import { CounterImpl } from "./instruments/counter";
-import { Metrics, MetricsImpl } from "./metrics";
+import { Metrics } from "./metrics";
 import { GaugeImpl } from "./instruments/gauge";
 import { HistogramImpl, HistogramOptions } from "./instruments/histogram";
 import { SummaryImpl, SummaryOptions } from "./instruments/summary";
@@ -13,20 +15,52 @@ export type RegistryOptions = {
     commonLabels?: Record<string, string>;
 };
 
-const DEFAULT_OPTIONS: RegistryOptions = {};
+const suffixes = {
+    counter: ["_total"],
+    gauge: [],
+    histogram: ["_bucket", "_sum", "_count"],
+    summary: ["_sum", "_count"],
+} as const;
 
 export interface Registry extends InstrumentFactory {
     readonly owner: Metrics;
 }
 
 export class RegistryImpl implements Registry {
-    public readonly owner: MetricsImpl;
-    private readonly options: Readonly<RegistryOptions>;
-    private readonly instruments: Map<string, InstrumentImpl> = new Map();
+    public readonly context: InstrumentContext;
+    private readonly instruments: CollectedMetric[] = [];
 
-    constructor(owner: MetricsImpl, options: RegistryOptions) {
-        this.owner = owner;
-        this.options = Object.freeze({ ...DEFAULT_OPTIONS, ...options });
+    constructor(
+        public readonly owner: Metrics,
+        private readonly options: RegistryOptions,
+        private readonly names: Set<string>,
+        private readonly observer: InternalMetrics,
+    ) {
+        this.context = { registry: this, observer, now: () => Date.now() };
+    }
+
+    private register<I extends CollectedMetric, O extends InstrumentOptions>(
+        name: string,
+        options: Partial<O> = {},
+        create: (fullName: string, options: Partial<O>) => I,
+    ): I {
+        const fullName = (this.options.commonPrefix ?? "") + name;
+        const instrument = create(fullName, {
+            ttl: this.options.defaultTtl,
+            commonLabels: this.options.commonLabels,
+            ...options,
+        });
+        // Check both wire formats before committing any names.
+        const names = [fullName, ...suffixes[instrument.kind].map((suffix) => fullName + suffix)];
+        for (const candidate of names) {
+            if (this.names.has(candidate)) {
+                throw new Error(`Instrument with name "${candidate}" already exists`);
+            }
+        }
+        for (const candidate of names) this.names.add(candidate);
+        this.instruments.push(instrument);
+        this.observer.onInstrumentAdded();
+        return instrument;
     }
 
     public createCounter<T extends Labels = Labels>(
@@ -34,20 +68,11 @@ export class RegistryImpl implements Registry {
         description: string,
         options?: Partial<InstrumentOptions>,
     ): CounterImpl<T> {
-        const merged: InstrumentOptions = {
-            ttl: this.options.defaultTtl,
-            commonLabels: this.options.commonLabels,
-            ...options,
-        };
-        const fullName = (this.options.commonPrefix ?? "") + name;
-
-        if (this.owner.hasInstrumentName(fullName)) {
-            throw new Error(`Instrument with name "${fullName}" already exists`);
-        }
-
-        const counter = new CounterImpl<T>(fullName, description, this, merged);
-        this.registerInstrument(counter);
-        return counter;
+        return this.register(
+            name,
+            options,
+            (fullName, merged) => new CounterImpl<T>(fullName, description, this.context, merged),
+        );
     }
 
     public createGauge<T extends Labels = Labels>(
@@ -55,20 +80,11 @@ export class RegistryImpl implements Registry {
         description: string,
         options?: Partial<InstrumentOptions>,
     ): GaugeImpl<T> {
-        const merged: InstrumentOptions = {
-            ttl: this.options.defaultTtl,
-            commonLabels: this.options.commonLabels,
-            ...options,
-        };
-        const fullName = (this.options.commonPrefix ?? "") + name;
-
-        if (this.owner.hasInstrumentName(fullName)) {
-            throw new Error(`Instrument with name "${fullName}" already exists`);
-        }
-
-        const gauge = new GaugeImpl<T>(fullName, description, this, merged);
-        this.registerInstrument(gauge);
-        return gauge;
+        return this.register(
+            name,
+            options,
+            (fullName, merged) => new GaugeImpl<T>(fullName, description, this.context, merged),
+        );
     }
 
     public createHistogram<T extends Labels = Labels>(
@@ -76,20 +92,11 @@ export class RegistryImpl implements Registry {
         description: string,
         options?: Partial<HistogramOptions>,
     ): HistogramImpl<T> {
-        const merged: Partial<HistogramOptions> = {
-            ttl: this.options.defaultTtl,
-            commonLabels: this.options.commonLabels,
-            ...options,
-        };
-        const fullName = (this.options.commonPrefix ?? "") + name;
-
-        if (this.owner.hasInstrumentName(fullName)) {
-            throw new Error(`Instrument with name "${fullName}" already exists`);
-        }
-
-        const histogram = new HistogramImpl<T>(fullName, description, this, merged);
-        this.registerInstrument(histogram);
-        return histogram;
+        return this.register(
+            name,
+            options,
+            (fullName, merged) => new HistogramImpl<T>(fullName, description, this.context, merged),
+        );
     }
 
     public createSummary<T extends Labels = Labels>(
@@ -97,37 +104,14 @@ export class RegistryImpl implements Registry {
         description: string,
         options?: Partial<SummaryOptions>,
     ): SummaryImpl<T> {
-        const merged: Partial<SummaryOptions> = {
-            ttl: this.options.defaultTtl,
-            commonLabels: this.options.commonLabels,
-            ...options,
-        };
-        const fullName = (this.options.commonPrefix ?? "") + name;
-
-        if (this.owner.hasInstrumentName(fullName)) {
-            throw new Error(`Instrument with name "${fullName}" already exists`);
-        }
-
-        const summary = new SummaryImpl<T>(fullName, description, this, merged);
-        this.registerInstrument(summary);
-        return summary;
+        return this.register(
+            name,
+            options,
+            (fullName, merged) => new SummaryImpl<T>(fullName, description, this.context, merged),
+        );
     }
 
-    private registerInstrument(instrument: InstrumentImpl): void {
-        this.instruments.set(instrument.name, instrument);
-
-        this.owner.internalMetrics.onInstrumentAdded();
-    }
-
-    public hasInstrumentName(name: string): boolean {
-        return this.instruments.has(name);
-    }
-
-    public getInstruments(): IterableIterator<InstrumentImpl> {
-        return this.instruments.values();
-    }
-
-    public getInstrumentsCount(): number {
-        return this.instruments.size;
+    public getInstruments(): readonly CollectedMetric[] {
+        return this.instruments;
     }
 }

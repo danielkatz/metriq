@@ -10,9 +10,7 @@ import { SummaryImpl } from "./summary";
 
 class TestInstrument extends InstrumentImpl<number> {
     constructor(name: string, description: string, registry: RegistryImpl, options?: InstrumentOptions) {
-        super(name, description, registry, options);
-
-        registry["registerInstrument"](this);
+        super(name, description, registry.context, options);
     }
 }
 

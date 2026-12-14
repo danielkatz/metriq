@@ -1,75 +1,32 @@
-import { Instrument, InstrumentImpl, InstrumentOptions } from "./instrument";
-import { RegistryImpl } from "../registry";
-import { HasRequiredKeys, Labels, RequiredLabels } from "../types";
+import { EMPTY_LABELS, Instrument, ScalarInstrument } from "./instrument";
+import { LabelArgs, Labels, RequiredLabels, IncrementArgs, ObservationArgs } from "../types";
 import { getLabelsAndOptionalValue, getLabelsAndRequiredValue } from "../utils";
 
-interface BaseGauge<T extends Labels> extends Instrument {
-    getDebugValue(labels: RequiredLabels<T>): number | undefined;
+export interface Gauge<T extends Labels = Labels> extends Instrument<T> {
+    increment(...args: IncrementArgs<T>): void;
+    decrement(...args: IncrementArgs<T>): void;
+    set(...args: ObservationArgs<T>): void;
+    getDebugValue(...args: LabelArgs<T>): number | undefined;
 }
 
-interface GaugeWithRequiredLabels<T extends Labels> extends BaseGauge<T> {
-    increment(labels: RequiredLabels<T>): void;
-    increment(labels: RequiredLabels<T>, delta: number): void;
+export class GaugeImpl<T extends Labels = Labels> extends ScalarInstrument implements Gauge<T> {
+    public readonly kind = "gauge";
 
-    decrement(labels: RequiredLabels<T>): void;
-    decrement(labels: RequiredLabels<T>, delta: number): void;
-
-    set(labels: RequiredLabels<T>, value: number): void;
-}
-
-interface GaugeWithOptionalLabels extends GaugeWithRequiredLabels<Labels> {
-    increment(): void;
-    increment(delta: number): void;
-    increment(labels: Labels): void;
-    increment(labels: Labels, delta: number): void;
-
-    decrement(): void;
-    decrement(delta: number): void;
-    decrement(labels: Labels): void;
-    decrement(labels: Labels, delta: number): void;
-
-    set(value: number): void;
-    set(labels: Labels, value: number): void;
-}
-
-export type Gauge<T extends Labels = Labels> =
-    HasRequiredKeys<T> extends true ? GaugeWithRequiredLabels<T> : GaugeWithOptionalLabels;
-
-export class GaugeImpl<T extends Labels = Labels> extends InstrumentImpl<number> implements GaugeWithOptionalLabels {
-    constructor(name: string, description: string, registry: RegistryImpl, options?: InstrumentOptions) {
-        super(name, description, registry, options);
-    }
-
-    public increment(): void;
-    public increment(delta: number): void;
-    public increment(labels: RequiredLabels<T>): void;
-    public increment(labels: RequiredLabels<T>, delta: number): void;
+    public increment(...args: IncrementArgs<T>): void;
     public increment(labelsOrDelta?: number | RequiredLabels<T>, maybeDelta?: number): void {
-        const [labels = {}, delta = 1] = getLabelsAndOptionalValue(labelsOrDelta, maybeDelta);
+        const [labels = EMPTY_LABELS, delta = 1] = getLabelsAndOptionalValue(labelsOrDelta, maybeDelta);
         this.updateValue(labels, (value = 0) => value + delta);
     }
 
-    public decrement(): void;
-    public decrement(delta: number): void;
-    public decrement(labels: RequiredLabels<T>): void;
-    public decrement(labels: RequiredLabels<T>, delta: number): void;
+    public decrement(...args: IncrementArgs<T>): void;
     public decrement(labelsOrDelta?: number | RequiredLabels<T>, maybeDelta?: number): void {
-        const [labels = {}, delta = 1] = getLabelsAndOptionalValue(labelsOrDelta, maybeDelta);
+        const [labels = EMPTY_LABELS, delta = 1] = getLabelsAndOptionalValue(labelsOrDelta, maybeDelta);
         this.updateValue(labels, (value = 0) => value - delta);
     }
 
-    public set(value: number): void;
-    public set(labels: RequiredLabels<T>, value: number): void;
+    public set(...args: ObservationArgs<T>): void;
     public set(labelsOrValue?: number | RequiredLabels<T>, maybeValue?: number): void {
-        const [labels = {}, value] = getLabelsAndRequiredValue(labelsOrValue, maybeValue);
+        const [labels = EMPTY_LABELS, value] = getLabelsAndRequiredValue(labelsOrValue, maybeValue);
         this.updateValue(labels, () => value);
-    }
-
-    public getValue(labels: RequiredLabels<T>): number | undefined {
-        return super.getValue(labels);
-    }
-
-    public getDebugValue(labels: RequiredLabels<T>): number | undefined {
-        return super.getValue(labels);
     }
 }

@@ -61,7 +61,7 @@ app.get("/metrics", prometheus(metrics));
 app.listen(3000);
 
 // Access metric values (great for testing)
-console.log(requests.getDebugValue({ method: "GET", path: "/api/users" }));
+console.log(requests.getDebugValue({ method: "GET", path: "/api/users", status: "200" }));
 ```
 
 ## 🌐 Framework Integrations
@@ -304,3 +304,98 @@ const registry = metrics.createRegistry({
 // Create a counter in the registry
 registry.createCounter("counter", "help text");
 ```
+
+## Custom instruments and unit tests
+
+A composite instrument is a function that accepts an `InstrumentFactory`. Both
+`metriq()` and a registry implement it. Create the composite once per registry
+and reuse it across requests.
+
+```typescript
+import { metriq, type InstrumentFactory } from "metriq";
+
+function createJobMetrics(factory: InstrumentFactory) {
+    const completed = factory.createCounter<{ result: "ok" | "error" }>("jobs", "Completed jobs");
+    const duration = factory.createHistogram("job_duration_seconds", "Job duration in seconds");
+
+    return {
+        completed,
+        duration,
+        finish(result: "ok" | "error", seconds: number) {
+            completed.increment({ result });
+            duration.observe(seconds);
+        },
+    };
+}
+
+const metrics = metriq();
+const jobs = createJobMetrics(metrics.createRegistry({ commonPrefix: "worker_" }));
+jobs.finish("ok", 0.42);
+```
+
+Each test can use a fresh instance. With no required labels, `getDebugValue()` and
+`remove()` target the series with only the configured defaults. Otherwise, supply
+the same labels you recorded, including any extra dynamic labels.
+
+```typescript
+import { expect, it } from "vitest";
+
+it("records failed jobs", () => {
+    const jobs = createJobMetrics(metriq());
+    jobs.finish("error", 2.5);
+    expect(jobs.completed.getDebugValue({ result: "error" })).toBe(1);
+    expect(jobs.duration.getDebugValue()).toMatchObject({ count: 1, sum: 2.5 });
+});
+```
+
+For a test double, a service that only records completions can accept
+`Pick<ReturnType<typeof createJobMetrics>, "finish">`. For a value sampled on demand,
+`const unsubscribe = metrics.addCollectCallback(callback)` runs the callback before
+each collection. Call `unsubscribe()` to stop sampling. Removing series or callbacks
+leaves the instrument names registered.
+
+All registries on one metrics instance share a namespace. Generated sample names
+such as `job_duration_seconds_count` and the OpenMetrics counter suffix `_total`
+are reserved too. A series expires when its TTL in milliseconds elapses. Reading,
+updating or iterating that series removes expired data.
+
+## Custom exporters and HTTP adapters
+
+Use `MetricSource` to consume structured data. Collection awaits callbacks and
+yields families lazily. Iterate each family's points during collection. The data
+is read-only and a scrape is not an atomic snapshot across families.
+
+```typescript
+import type { MetricSource } from "metriq";
+
+async function logHistograms(source: MetricSource) {
+    for await (const family of source.collect()) {
+        if (family.kind !== "histogram") continue;
+        for (const { labels, value } of family.points()) {
+            console.log(family.name, labels, value.count, value.sum);
+            family.buckets.forEach((bound, i) => console.log(bound, value.counts[i]));
+        }
+    }
+}
+```
+
+The histogram's `count` includes observations above the largest finite bucket.
+Summary values pair `value.quantiles[i]` with `family.percentiles[i]`. A custom
+source can implement `collect()` and optionally `onScrape(bytes, durationSeconds)`.
+
+For an HTTP adapter, accept a `ScrapeHandler` so a unit test can supply a small
+stand-in. Construct it once with `scrapeHandler(metrics)`. Forward the incoming
+Accept header and return the negotiated content type and stream unchanged.
+
+```typescript
+import type { ScrapeHandler } from "metriq";
+
+function makeRoute(handler: ScrapeHandler) {
+    return (request: Request) => {
+        const { stream, contentType } = handler.scrape(request.headers.get("accept"));
+        return new Response(stream, { headers: { "Content-Type": contentType } });
+    };
+}
+```
+
+Use `scrapeHandler` from `metriq/node` for a Node readable stream.

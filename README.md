@@ -68,7 +68,7 @@ app.get("/metrics", prometheus(metrics));
 app.listen(3000);
 
 // Access metric values (great for testing)
-console.log(requests.getDebugValue({ method: "GET", path: "/api/users" }));
+console.log(requests.getDebugValue({ method: "GET", path: "/api/users", status: "200" }));
 ```
 
 ### Web Standards (Next.js, Hono, Elysia, SvelteKit, Astro, Deno, Bun, Workers)

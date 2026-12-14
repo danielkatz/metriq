@@ -8,7 +8,7 @@ import { Labels } from "../types";
 export interface InstrumentFactory extends CounterFactory, GaugeFactory, HistogramFactory, SummaryFactory {}
 
 interface CounterFactory {
-    createCounter<T extends Labels>(
+    createCounter<T extends Labels = Labels>(
         name: string,
         description: string,
         options?: Partial<InstrumentOptions>,
@@ -16,11 +16,15 @@ interface CounterFactory {
 }
 
 interface GaugeFactory {
-    createGauge<T extends Labels>(name: string, description: string, options?: Partial<InstrumentOptions>): Gauge<T>;
+    createGauge<T extends Labels = Labels>(
+        name: string,
+        description: string,
+        options?: Partial<InstrumentOptions>,
+    ): Gauge<T>;
 }
 
 interface HistogramFactory {
-    createHistogram<T extends Labels>(
+    createHistogram<T extends Labels = Labels>(
         name: string,
         description: string,
         options?: Partial<HistogramOptions>,
@@ -28,5 +32,9 @@ interface HistogramFactory {
 }
 
 interface SummaryFactory {
-    createSummary<T extends Labels>(name: string, description: string, options?: Partial<SummaryOptions>): Summary<T>;
+    createSummary<T extends Labels = Labels>(
+        name: string,
+        description: string,
+        options?: Partial<SummaryOptions>,
+    ): Summary<T>;
 }

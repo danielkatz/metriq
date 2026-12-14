@@ -1,4 +1,5 @@
-import { InstrumentImpl, InstrumentOptions } from "./instruments/instrument";
+import type { MetricSource, CollectedMetric } from "./collection";
+import { InstrumentOptions } from "./instruments/instrument";
 import { Registry, RegistryImpl, RegistryOptions } from "./registry";
 import { CounterImpl } from "./instruments/counter";
 import { GaugeImpl } from "./instruments/gauge";
@@ -21,19 +22,19 @@ const DEFAULT_OPTIONS: MetricsOptions = {
     enableInternalMetrics: true,
 };
 
-export interface Metrics extends InstrumentFactory {
+export interface Metrics extends InstrumentFactory, MetricSource {
     readonly defaultRegistry: Registry;
 
     createRegistry(options?: Partial<RegistryOptions>): Registry;
 
-    addCollectCallback(callback: CollectCallback): void;
+    addCollectCallback(callback: CollectCallback): () => void;
     removeCollectCallback(callback: CollectCallback): void;
 }
 
 export class MetricsImpl implements Metrics {
     private readonly registries = new Set<RegistryImpl>();
     private readonly collectCallbacks = new Set<CollectCallback>();
-    private readonly internalRegistry: RegistryImpl;
+    private readonly names = new Set<string>();
 
     public readonly options: Readonly<MetricsOptions>;
     public readonly defaultRegistry: RegistryImpl;
@@ -41,15 +42,18 @@ export class MetricsImpl implements Metrics {
 
     constructor(options?: Partial<MetricsOptions>) {
         this.options = Object.freeze({ ...DEFAULT_OPTIONS, ...options });
-        this.defaultRegistry = this.createRegistry();
-        this.internalRegistry = this.createRegistry();
-
-        this.internalMetrics = new InternalMetricsNoop();
-
+        // Internal instruments never observe their own writes.
+        const noop = new InternalMetricsNoop();
         if (this.options.enableInternalMetrics) {
-            const active = new InternalMetricsImpl(this.internalRegistry);
-            active.registerInstruments();
-            this.internalMetrics = active;
+            const meta = new RegistryImpl(this, {}, this.names, noop);
+            const scrapes = new RegistryImpl(this, this.options, this.names, noop);
+            this.internalMetrics = new InternalMetricsImpl(meta, scrapes);
+            this.defaultRegistry = this.createRegistry();
+            this.registries.add(meta);
+            this.registries.add(scrapes);
+        } else {
+            this.internalMetrics = noop;
+            this.defaultRegistry = this.createRegistry();
         }
     }
 
@@ -60,7 +64,7 @@ export class MetricsImpl implements Metrics {
             commonLabels: this.options.commonLabels,
             ...options,
         };
-        const registry = new RegistryImpl(this, merged);
+        const registry = new RegistryImpl(this, merged, this.names, this.internalMetrics);
         this.registries.add(registry);
         return registry;
     }
@@ -97,25 +101,20 @@ export class MetricsImpl implements Metrics {
         return this.defaultRegistry.createSummary(name, description, options);
     }
 
-    public addCollectCallback(callback: CollectCallback): void {
+    public addCollectCallback(callback: CollectCallback): () => void {
         this.collectCallbacks.add(callback);
+        return () => this.removeCollectCallback(callback);
     }
 
     public removeCollectCallback(callback: CollectCallback): void {
         this.collectCallbacks.delete(callback);
     }
 
-    public hasInstrumentName(name: string): boolean {
-        for (const registry of this.registries.values()) {
-            if (registry.hasInstrumentName(name)) {
-                return true;
-            }
-        }
-
-        return false;
+    public onScrape(bytes: number, durationSeconds: number): void {
+        this.internalMetrics.onScrape(bytes, durationSeconds);
     }
 
-    public async *collect(): AsyncGenerator<InstrumentImpl> {
+    public async *collect(): AsyncGenerator<CollectedMetric> {
         for (const callback of this.collectCallbacks) {
             await Promise.resolve(callback());
         }

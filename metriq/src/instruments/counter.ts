@@ -1,49 +1,18 @@
-import { Instrument, InstrumentImpl, InstrumentOptions } from "./instrument";
-import { RegistryImpl } from "../registry";
-import { HasRequiredKeys, Labels, RequiredLabels } from "../types";
+import { EMPTY_LABELS, Instrument, ScalarInstrument } from "./instrument";
+import { LabelArgs, Labels, RequiredLabels, IncrementArgs } from "../types";
 import { getLabelsAndOptionalValue } from "../utils";
 
-interface BaseCounter<T extends Labels> extends Instrument {
-    getDebugValue(labels: RequiredLabels<T>): number | undefined;
+export interface Counter<T extends Labels = Labels> extends Instrument<T> {
+    increment(...args: IncrementArgs<T>): void;
+    getDebugValue(...args: LabelArgs<T>): number | undefined;
 }
 
-interface CounterWithRequiredLabels<T extends Labels> extends BaseCounter<T> {
-    increment(labels: RequiredLabels<T>): void;
-    increment(labels: RequiredLabels<T>, delta: number): void;
-}
+export class CounterImpl<T extends Labels = Labels> extends ScalarInstrument implements Counter<T> {
+    public readonly kind = "counter";
 
-interface CounterWithOptionalLabels extends CounterWithRequiredLabels<Labels> {
-    increment(): void;
-    increment(delta: number): void;
-    increment(labels: Labels): void;
-    increment(labels: Labels, delta: number): void;
-}
-
-export type Counter<T extends Labels = Labels> =
-    HasRequiredKeys<T> extends true ? CounterWithRequiredLabels<T> : CounterWithOptionalLabels;
-
-export class CounterImpl<T extends Labels = Labels>
-    extends InstrumentImpl<number>
-    implements CounterWithOptionalLabels
-{
-    constructor(name: string, description: string, registry: RegistryImpl, options?: InstrumentOptions) {
-        super(name, description, registry, options);
-    }
-
-    public increment(): void;
-    public increment(delta: number): void;
-    public increment(labels: RequiredLabels<T>): void;
-    public increment(labels: RequiredLabels<T>, delta: number): void;
+    public increment(...args: IncrementArgs<T>): void;
     public increment(labelsOrDelta?: number | RequiredLabels<T>, maybeDelta?: number): void {
-        const [labels = {}, delta = 1] = getLabelsAndOptionalValue(labelsOrDelta, maybeDelta);
+        const [labels = EMPTY_LABELS, delta = 1] = getLabelsAndOptionalValue(labelsOrDelta, maybeDelta);
         this.updateValue(labels, (value = 0) => value + delta);
-    }
-
-    public getValue(labels: RequiredLabels<T>): number | undefined {
-        return super.getValue(labels);
-    }
-
-    public getDebugValue(labels: RequiredLabels<T>): number | undefined {
-        return super.getValue(labels);
     }
 }
