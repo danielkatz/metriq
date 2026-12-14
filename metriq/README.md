@@ -7,7 +7,7 @@ A high-performance TypeScript metrics collection library designed for heavy work
 
 ## ⚡ Performance
 
-- **7.5x faster** than prom-client when exposing 1M timeseries
+- **8x faster** than prom-client when exposing 1M timeseries
 - **High Performance**: Optimized for millions of timeseries
 - **Non-blocking**: All operations are non-blocking by design
 - **Memory Efficient**: Streaming metrics prevent memory spikes

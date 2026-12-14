@@ -701,12 +701,13 @@ describe("OpenMetricsFormatter", () => {
                 const stream = formatter.writeMetrics();
                 const result = await consumeAsyncStringGenerator(stream);
 
-                expect(result).toBe(dedent`
-                    # HELP counter value\\with\\backslashes
+                expect(result).toBe(
+                    dedent(`
+                    # HELP counter value\\\\with\\\\backslashes
                     # TYPE counter counter
-                    counter_total{key="value\\with\\backslashes"} 5
-                    # EOF\n
-                `);
+                    counter_total{key="value\\\\with\\\\backslashes"} 5
+                    # EOF`) + "\n",
+                );
             });
 
             it("should escape newlines", async () => {

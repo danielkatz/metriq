@@ -1,4 +1,4 @@
-import { bench, describe } from "vitest";
+import { describe, test } from "vitest";
 import { PassThrough } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import Fastify from "fastify";
@@ -50,57 +50,53 @@ for (const cardinality of CARDINALITIES) {
 
 // Benchmark
 describe.each(CARDINALITIES)("Fastify (cardinality=%d)", (cardinality) => {
-    bench(
-        "metriq",
-        async () => {
-            const baseUrl = baseUrls.get(cardinality);
-            if (!baseUrl) {
-                throw new Error("url not found");
-            }
+    test("metriq vs prom-client", async ({ bench }) => {
+        await bench.compare(
+            bench("metriq", async () => {
+                const baseUrl = baseUrls.get(cardinality);
+                if (!baseUrl) {
+                    throw new Error("url not found");
+                }
 
-            const response = await fetch(`${baseUrl}${METRIQ_PATH}`);
+                const response = await fetch(`${baseUrl}${METRIQ_PATH}`);
 
-            if (!response.ok) {
-                throw new Error(`unexpected status: ${response.status}`);
-            }
+                if (!response.ok) {
+                    throw new Error(`unexpected status: ${response.status}`);
+                }
 
-            if (!response.body) {
-                throw new Error("no response body");
-            }
+                if (!response.body) {
+                    throw new Error("no response body");
+                }
 
-            const nullStream = new PassThrough();
-            nullStream.resume();
-            await pipeline(response.body, nullStream);
-        },
-        {
-            throws: true,
-        },
-    );
+                const nullStream = new PassThrough();
+                nullStream.resume();
+                await pipeline(response.body, nullStream);
+            }),
+            bench("prom-client", async () => {
+                const baseUrl = baseUrls.get(cardinality);
+                if (!baseUrl) {
+                    throw new Error("url not found");
+                }
 
-    bench(
-        "prom-client",
-        async () => {
-            const baseUrl = baseUrls.get(cardinality);
-            if (!baseUrl) {
-                throw new Error("url not found");
-            }
+                const response = await fetch(`${baseUrl}${PROM_CLIENT_PATH}`);
 
-            const response = await fetch(`${baseUrl}${PROM_CLIENT_PATH}`);
+                if (!response.ok) {
+                    throw new Error(`unexpected status: ${response.status}`);
+                }
 
-            if (!response.ok) {
-                throw new Error(`unexpected status: ${response.status}`);
-            }
+                if (!response.body) {
+                    throw new Error("no response body");
+                }
 
-            if (!response.body) {
-                throw new Error("no response body");
-            }
-
-            const nullStream = new PassThrough();
-            nullStream.resume();
-            await pipeline(response.body, nullStream);
-        },
-        {
-            throws: true,
-        },
-    );
+                const nullStream = new PassThrough();
+                nullStream.resume();
+                await pipeline(response.body, nullStream);
+            }),
+            {
+                iterations: 10,
+                time: 500,
+                throws: true,
+            },
+        );
+    });
 });

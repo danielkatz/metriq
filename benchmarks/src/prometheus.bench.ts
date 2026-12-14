@@ -1,4 +1,4 @@
-import { bench, describe } from "vitest";
+import { describe, test } from "vitest";
 import { PassThrough } from "node:stream";
 import { metriq } from "metriq";
 import { prometheusExporter } from "metriq/node";
@@ -25,20 +25,27 @@ describe.each([10, 100, 1000, 10_000, 100_000, 500_000, 1_000_000])(
             pcCounter.labels(label).inc(5);
         }
 
-        bench("metriq", async () => {
-            const nullStream = new PassThrough();
-            nullStream.resume();
+        test("metriq vs prom-client", async ({ bench }) => {
+            await bench.compare(
+                bench("metriq", async () => {
+                    const nullStream = new PassThrough();
+                    nullStream.resume();
 
-            await exporter.writeToStream(nullStream);
-        });
+                    await exporter.writeToStream(nullStream);
+                }),
+                bench("prom-client", async () => {
+                    const text = await pcRegistry.metrics();
 
-        bench("prom-client", async () => {
-            const text = await pcRegistry.metrics();
-
-            // make sure it is not optimized away
-            if (text.length === 0) {
-                throw new Error("unexpected empty text");
-            }
+                    // make sure it is not optimized away
+                    if (text.length === 0) {
+                        throw new Error("unexpected empty text");
+                    }
+                }),
+                {
+                    iterations: 10,
+                    time: 500,
+                },
+            );
         });
     },
 );
