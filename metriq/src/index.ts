@@ -32,6 +32,7 @@ export { InstrumentOptions } from "./instruments/instrument";
 export { Counter } from "./instruments/counter";
 export { Gauge } from "./instruments/gauge";
 export { Histogram, HistogramOptions, HistogramDebugValue } from "./instruments/histogram";
+export { Summary, SummaryOptions, SummaryDebugValue } from "./instruments/summary";
 export { MetricsFormatter } from "./exporters/metrics-formatter";
 export { WebPrometheusExporter } from "./exporters/web-exporter";
 export { PROMETHEUS_CONTENT_TYPE, OPENMETRICS_CONTENT_TYPE } from "./exporters/content-negotiation";

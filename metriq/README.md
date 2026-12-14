@@ -246,6 +246,29 @@ histogram.remove({ status: "200" });
 histogram.removeAll();
 ```
 
+### Summary
+
+Calculates streaming quantiles over observations using a zero-dependency merging t-digest, with optional sliding time windows.
+
+```typescript
+const summary = metrics.createSummary("request_duration_seconds", "help text", {
+    percentiles: [0.5, 0.9, 0.99],
+    // Optional sliding window (omit for cumulative quantiles)
+    maxAgeSeconds: 600,
+    ageBuckets: 5,
+});
+
+// Observe without labels
+summary.observe(0.123);
+
+// Observe with labels
+summary.observe({ status: "200" }, 0.123);
+
+// Remove/clear
+summary.remove({ status: "200" });
+summary.removeAll();
+```
+
 ## 🔧 Configuration
 
 ```typescript

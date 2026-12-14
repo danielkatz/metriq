@@ -6,6 +6,7 @@ import { InstrumentFactory } from "./factory";
 import { CounterImpl } from "./counter";
 import { GaugeImpl } from "./gauge";
 import { HistogramImpl } from "./histogram";
+import { SummaryImpl } from "./summary";
 
 class TestInstrument extends InstrumentImpl<number> {
     constructor(name: string, description: string, registry: RegistryImpl, options?: InstrumentOptions) {
@@ -32,6 +33,11 @@ const instruments: [string, TestInstrumentFactory][] = [
         "histogram",
         (factory, name, description, options) =>
             factory.createHistogram(name, description, { ...options, buckets: [1, 2, 3] }) as HistogramImpl,
+    ],
+    [
+        "summary",
+        (factory, name, description, options) =>
+            factory.createSummary(name, description, { ...options, percentiles: [0.5, 0.9] }) as SummaryImpl,
     ],
 ];
 
