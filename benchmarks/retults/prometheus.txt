@@ -1,0 +1,61 @@
+ RUN  v5.1.2 /home/daniel/work/metriq/benchmarks
+
+ ✓ |bench| src/prometheus.bench.ts (7 tests) 121989ms
+   ✓ PrometheusExporter (cardinality=10) (1)
+     ✓ metriq vs prom-client 1576ms
+       name                 hz     min      max    mean     p75     p99    p995    p999      rme  samples
+       prom-client  245,091.19  0.0033   6.0298  0.0054  0.0042  0.0126  0.0314  0.0660   ±6.77%    92418   fastest
+       metriq        43,676.99  0.0168  16.9061  0.0347  0.0262  0.1412  0.1712  0.5212  ±11.00%    14406
+   ✓ PrometheusExporter (cardinality=100) (1)
+     ✓ metriq vs prom-client 1543ms
+       name                hz     min      max    mean     p75     p99     p995     p999      rme  samples
+       metriq       15,483.75  0.0449  36.8132  0.2215  0.0709  5.1402  10.0713  27.7258  ±29.93%     2405   fastest
+       prom-client  10,065.10  0.0673  31.1326  0.2980  0.1068  9.6361  10.8275  22.9204  ±26.15%     1678
+   ✓ PrometheusExporter (cardinality=1000) (1)
+     ✓ metriq vs prom-client 1512ms
+       name               hz     min      max    mean     p75      p99     p995     p999      rme  samples
+       prom-client  2,106.64  0.3599   5.5479  0.5771  0.5294   4.4736   4.8351   5.2970   ±7.15%      867   fastest
+       metriq       4,646.68  0.1076  30.7365  0.5831  0.2859  11.1150  11.5581  26.9472  ±24.69%      858
+   ✓ PrometheusExporter (cardinality=10000) (1)
+     ✓ metriq vs prom-client 1591ms
+       name              hz      min      max     mean      p75      p99     p995     p999      rme  samples
+       metriq        666.79   0.9733  15.3266   2.1063   2.3539  12.6818  14.5830  15.2142  ±12.73%      239   fastest
+       prom-client  19.0728  37.9128  96.1396  58.1606  74.1994  95.2728  95.7062  96.0529  ±26.36%       10
+   ✓ PrometheusExporter (cardinality=100000) (1)
+     ✓ metriq vs prom-client 5843ms
+       name              hz      min     max     mean      p75     p99    p995    p999      rme  samples
+       metriq       19.0911  29.6782  111.01  61.1347  68.0189  109.41  110.21  110.85  ±30.04%       10   fastest
+       prom-client   8.9674  92.6358  527.00   146.61   114.87  492.32  509.66  523.53  ±65.64%       10
+   ✓ PrometheusExporter (cardinality=500000) (1)
+     ✓ metriq vs prom-client 35215ms
+       name             hz      min       max      mean       p75       p99      p995      p999      rme  samples
+       metriq       8.3662  60.7411    354.63    186.46    249.70    353.75    354.19    354.54  ±43.97%       10   fastest
+       prom-client  1.2310   544.48  2,397.39  1,123.16  1,776.77  2,373.69  2,385.54  2,395.02  ±48.21%       10
+   ✓ PrometheusExporter (cardinality=1000000) (1)
+     ✓ metriq vs prom-client 74706ms
+       name             hz       min       max      mean       p75       p99      p995      p999      rme  samples
+       metriq       6.9161    128.17    561.87    176.49    135.89    524.11    542.99    558.09  ±54.90%       10   fastest
+       prom-client  0.4420  1,559.50  3,113.58  2,405.54  2,976.04  3,110.24  3,111.91  3,113.25  ±17.69%       10
+
+ BENCH  Summary
+
+  prom-client - src/prometheus.bench.ts > PrometheusExporter (cardinality=10)
+    5.61x faster than metriq
+
+  metriq - src/prometheus.bench.ts > PrometheusExporter (cardinality=100)
+    1.54x faster than prom-client
+
+  metriq - src/prometheus.bench.ts > PrometheusExporter (cardinality=1000)
+    2.21x faster than prom-client
+
+  metriq - src/prometheus.bench.ts > PrometheusExporter (cardinality=10000)
+    34.96x faster than prom-client
+
+  metriq - src/prometheus.bench.ts > PrometheusExporter (cardinality=100000)
+    2.13x faster than prom-client
+
+  metriq - src/prometheus.bench.ts > PrometheusExporter (cardinality=500000)
+    6.80x faster than prom-client
+
+  metriq - src/prometheus.bench.ts > PrometheusExporter (cardinality=1000000)
+    15.65x faster than prom-client

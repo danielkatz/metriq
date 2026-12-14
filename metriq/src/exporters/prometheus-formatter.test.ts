@@ -942,11 +942,12 @@ describe("PrometheusFormatter", () => {
                 const result = await consumeAsyncStringGenerator(stream);
 
                 // Assert
-                expect(result).toBe(dedent`
-                    # HELP counter value\\with\\backslashes
+                expect(result).toBe(
+                    dedent(`
+                    # HELP counter value\\\\with\\\\backslashes
                     # TYPE counter counter
-                    counter{key="value\\with\\backslashes"} 5\n
-                `);
+                    counter{key="value\\\\with\\\\backslashes"} 5`) + "\n",
+                );
             });
 
             it("should escape newlines", async () => {

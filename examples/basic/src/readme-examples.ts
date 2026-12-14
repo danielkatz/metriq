@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
 import { metriq } from "metriq";
 
 // 🔧 Configuration

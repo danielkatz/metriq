@@ -1,7 +1,6 @@
 {
   "extends": "../../tsconfig.nest.json",
   "compilerOptions": {
-    "rootDir": "./",
-    "baseUrl": "./",
+    "rootDir": "./"
   }
 }

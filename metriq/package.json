@@ -96,7 +96,7 @@
     "express": "^4.0.0 || ^5.0.0",
     "fastify": "^4.0.0 || ^5.0.0",
     "koa": "^2.0.0 || ^3.0.0",
-    "hono": "^4.0.0"
+    "hono": "^4.0.0 || ^5.0.0"
   },
   "peerDependenciesMeta": {
     "express": {
@@ -113,15 +113,15 @@
     }
   },
   "devDependencies": {
-    "@types/express": "^4.17.21",
-    "@types/koa": "^2.15.0",
-    "@types/node": "^22.10.7",
-    "@types/supertest": "^6.0.2",
-    "express": "^4.21.2",
-    "fastify": "^5.2.1",
-    "hono": "^4.7.0",
-    "koa": "^2.15.3",
-    "supertest": "^7.0.0"
+    "@types/express": "^5.0.6",
+    "@types/koa": "^3.0.6",
+    "@types/node": "^22.20.8",
+    "@types/supertest": "^7.2.1",
+    "express": "^5.3.0",
+    "fastify": "^5.12.9",
+    "hono": "^5.0.3",
+    "koa": "^3.3.0",
+    "supertest": "^7.3.2"
   },
   "scripts": {
     "build": "tsup --tsconfig ./tsconfig.build.json",

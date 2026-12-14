@@ -1,4 +1,4 @@
-import tseslint from "typescript-eslint";
+import { defineConfig } from "eslint/config";
 import baseConfig from "../eslint.config";
 
-export default tseslint.config(baseConfig);
+export default defineConfig(baseConfig);

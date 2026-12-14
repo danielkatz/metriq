@@ -1,54 +1,61 @@
- DEV  v2.1.8 /home/daniel/work/metrics/benchmarks
+ RUN  v5.1.2 /home/daniel/work/metriq/benchmarks
 
- ✓ src/express.bench.ts (14) 62364ms
-   ✓ Express (cardinality=10) (2) 1212ms
-     name               hz     min     max    mean     p75     p99    p995    p999     rme  samples
-   · metriq       1,458.61  0.4805  6.1364  0.6856  0.6837  3.6944  4.5137  6.1364  ±4.91%      735
-   · prom-client  2,389.47  0.3138  5.5377  0.4185  0.4032  2.8161  3.9825  4.6199  ±5.02%     1195   fastest
-   ✓ Express (cardinality=100) (2) 1206ms
-     name               hz     min     max    mean     p75     p99    p995    p999     rme  samples
-   · metriq       1,881.53  0.4087  5.6886  0.5315  0.5049  3.1624  3.7409  5.6886  ±4.88%      941
-   · prom-client  2,182.88  0.3263  4.1986  0.4581  0.4139  3.5097  3.7924  4.0659  ±5.65%     1092   fastest
-   ✓ Express (cardinality=1000) (2) 1206ms
-     name               hz     min     max    mean     p75     p99    p995    p999     rme  samples
-   · metriq       1,320.71  0.5697  7.1644  0.7572  0.6778  2.6919  2.8325  7.1644  ±4.97%      661   fastest
-   · prom-client    706.62  1.0100  5.9080  1.4152  1.2030  4.4243  5.2483  5.9080  ±6.00%      354
-   ✓ Express (cardinality=10000) (2) 1216ms
-     name              hz      min      max     mean      p75      p99     p995     p999     rme  samples
-   · metriq        317.27   2.3000   8.1519   3.1518   3.7591   6.8227   8.1519   8.1519  ±4.75%      159   fastest
-   · prom-client  72.7850  11.9871  18.8872  13.7391  14.5191  18.8872  18.8872  18.8872  ±4.46%       37
-   ✓ Express (cardinality=100000) (2) 3409ms
-     name              hz      min      max     mean      p75      p99     p995     p999      rme  samples
-   · metriq       37.0389  23.7411  35.8887  26.9986  27.8061  35.8887  35.8887  35.8887   ±6.03%       19   fastest
-   · prom-client   5.0796   159.02   492.08   196.87   171.95   492.08   492.08   492.08  ±37.76%       10
-   ✓ Express (cardinality=500000) (2) 16320ms
-     name             hz     min       max    mean       p75       p99      p995      p999      rme  samples
-   · metriq       7.8463  114.61    139.80  127.45    132.86    139.80    139.80    139.80   ±4.98%       10   fastest
-   · prom-client  1.0551  837.79  1,301.02  947.79  1,014.48  1,301.02  1,301.02  1,301.02  ±11.04%       10
-   ✓ Express (cardinality=1000000) (2) 37783ms
-     name             hz       min       max      mean       p75       p99      p995      p999     rme  samples
-   · metriq       3.6735    253.88    303.89    272.22    277.85    303.89    303.89    303.89  ±4.42%       10   fastest
-   · prom-client  0.4389  1,878.62  2,808.35  2,278.19  2,441.19  2,808.35  2,808.35  2,808.35  ±9.08%       10
+ ✓ |bench| src/express.bench.ts (7 tests) 78347ms
+   ✓ Express (cardinality=10) (1)
+     ✓ metriq vs prom-client 1509ms
+       name             hz     min     max    mean     p75     p99    p995    p999     rme  samples
+       prom-client  783.73  0.1957  6.8961  1.3513  1.3679  1.6256  1.7173  4.9810  ±2.42%      371   fastest
+       metriq       668.80  0.4010  8.5039  1.5783  1.6092  2.0815  4.1665  8.0348  ±3.72%      317
+   ✓ Express (cardinality=100) (1)
+     ✓ metriq vs prom-client 1505ms
+       name             hz     min     max    mean     p75     p99    p995    p999     rme  samples
+       prom-client  717.64  0.3382  5.8906  1.4402  1.4457  1.7201  2.6849  5.6771  ±2.47%      348   fastest
+       metriq       735.82  0.2871  6.8683  1.4517  1.4765  1.8941  1.9362  5.2038  ±2.54%      345
+   ✓ Express (cardinality=1000) (1)
+     ✓ metriq vs prom-client 1507ms
+       name             hz     min     max    mean     p75     p99    p995    p999     rme  samples
+       metriq       667.13  0.3618  4.2025  1.5612  1.5694  3.1047  3.4062  3.9655  ±1.97%      321   fastest
+       prom-client  531.43  0.6528  5.3004  1.9737  1.9354  4.8880  4.9449  5.2146  ±3.55%      254
+   ✓ Express (cardinality=10000) (1)
+     ✓ metriq vs prom-client 1514ms
+       name             hz     min      max    mean      p75      p99     p995     p999     rme  samples
+       metriq       363.89  1.5325   4.2183  2.8005   2.8389   3.8471   3.9017   4.1549  ±2.02%      179   fastest
+       prom-client  121.18  6.2360  12.9521  8.5402  10.0266  12.9262  12.9391  12.9495  ±5.28%       59
+   ✓ Express (cardinality=100000) (1)
+     ✓ metriq vs prom-client 4062ms
+       name              hz      min      max     mean      p75      p99     p995     p999     rme  samples
+       metriq       43.0369  21.2406  30.3409  23.4448  24.1493  30.2998  30.3203  30.3368  ±4.67%       22   fastest
+       prom-client   8.3970   110.45   127.18   119.36   124.86   127.11   127.15   127.18  ±3.59%       10
+   ✓ Express (cardinality=500000) (1)
+     ✓ metriq vs prom-client 22392ms
+       name              hz      min     max     mean      p75     p99    p995    p999     rme  samples
+       metriq       10.5309  87.4808  106.00  95.2259  97.8051  105.43  105.71  105.94  ±4.04%       10   fastest
+       prom-client   1.3062   649.59  963.17   775.94   794.27  959.65  961.41  962.82  ±9.08%       10
+   ✓ Express (cardinality=1000000) (1)
+     ✓ metriq vs prom-client 45855ms
+       name             hz       min       max      mean       p75       p99      p995      p999     rme  samples
+       metriq       5.4377    176.81    196.84    184.12    187.05    196.48    196.66    196.81  ±2.63%       10   fastest
+       prom-client  0.6310  1,399.30  1,792.76  1,592.47  1,650.40  1,788.98  1,790.87  1,792.38  ±5.29%       10
 
  BENCH  Summary
 
   prom-client - src/express.bench.ts > Express (cardinality=10)
-    1.64x faster than metriq
+    1.17x faster than metriq
 
-  prom-client - src/express.bench.ts > Express (cardinality=100)
-    1.16x faster than metriq
+  metriq - src/express.bench.ts > Express (cardinality=100)
+    1.03x faster than prom-client
 
   metriq - src/express.bench.ts > Express (cardinality=1000)
-    1.87x faster than prom-client
+    1.26x faster than prom-client
 
   metriq - src/express.bench.ts > Express (cardinality=10000)
-    4.36x faster than prom-client
+    3.00x faster than prom-client
 
   metriq - src/express.bench.ts > Express (cardinality=100000)
-    7.29x faster than prom-client
+    5.13x faster than prom-client
 
   metriq - src/express.bench.ts > Express (cardinality=500000)
-    7.44x faster than prom-client
+    8.06x faster than prom-client
 
   metriq - src/express.bench.ts > Express (cardinality=1000000)
-    8.37x faster than prom-client
+    8.62x faster than prom-client
